@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Git Center · 提交工作区</title>
+<link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+<svg class="icon-source" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="19" r="2.5"/><path d="M6 7.5v9m12-8c0 4-4 6-12 6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5m0 4h.01"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><path fill="white" d="M7 4h3v4H7zM14 10h3v4h-3zM9 16h3v4H9z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7M9 14l-2 2 2 2m6-4 2 2-2 2"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5m-5 5 5-5 5 5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m-4 4 4-4 4 4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-commit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M3 12h5m8 0h5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.6 7M3 5v6h6m3-4v5l3 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.6 2.6L16 9"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m10 3 1.8 5.3L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.7L10 3Zm8 10 1 2.9 3 1.1-3 1-1 3-1.1-3-2.9-1 2.9-1L18 13Z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.7"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="m3 3 18 18M10.6 6.1A9.7 9.7 0 0 1 12 6c6 0 9.5 6 9.5 6a15 15 0 0 1-2.1 2.8M6.2 6.2C3.8 8 2.5 12 2.5 12s3.5 6 9.5 6a9.7 9.7 0 0 0 3.3-.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-merge-right" viewBox="0 0 24 24"><path d="m5 5 7 7-7 7m7-14 7 7-7 7"/></symbol>
+  <symbol id="i-merge-left" viewBox="0 0 24 24"><path d="m19 5-7 7 7 7m-7-14-7 7 7 7"/></symbol>
+  <symbol id="i-merge-right-append" viewBox="0 0 24 24"><path d="m4 5 13 13m0-7v7h-7"/></symbol>
+  <symbol id="i-merge-left-append" viewBox="0 0 24 24"><path d="M20 5 7 18m0-7v7h7"/></symbol>
+  <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/></symbol>
+  <symbol id="i-minimize" viewBox="0 0 24 24"><path d="M3 8h3a2 2 0 0 0 2-2V3m8 0v3a2 2 0 0 0 2 2h3M3 16h3a2 2 0 0 1 2 2v3m8 0v-3a2 2 0 0 1 2-2h3"/></symbol>
+</svg>
+<div class="shell">
+  <header class="bar topbar">
+    <div class="cluster">
+      <div class="cluster brand"><span class="brand-mark" data-icon="branch"></span><span class="brand-text">Git Center</span></div>
+      <span class="divider" aria-hidden="true"></span>
+      <details id="repo-menu">
+        <summary class="button ghost" aria-label="选择仓库"><span data-icon="folder"></span><span class="ellipsis" id="repo-name">打开仓库</span><span data-icon="chevron"></span></summary>
+        <div class="popover">
+          <p class="recent-label">最近打开</p>
+          <div id="recent-repositories"></div>
+          <button type="button" id="open-repo"><span data-icon="folder"></span>打开目录…</button>
+        </div>
+      </details>
+    </div>
+    <div class="cluster">
+      <button type="button" class="cluster branch branch-trigger" id="open-branches" aria-label="切换或合并分支" aria-haspopup="dialog" disabled><span data-icon="branch"></span><span class="ellipsis" id="branch-name">未打开仓库</span><span data-icon="chevron"></span></button>
+      <button class="button square" type="button" id="refresh" aria-label="刷新变更" title="刷新变更" disabled><span data-icon="refresh"></span></button>
+      <button class="button square" type="button" id="settings" aria-label="AI 生成设置" title="AI 生成设置"><span data-icon="settings"></span></button>
+    </div>
+  </header>
+  <section class="bar workbar" aria-label="仓库状态">
+    <div><h1>提交工作区</h1><p class="repo-path ellipsis" id="repo-path">打开本地 Git 仓库以开始工作</p></div>
+    <div class="cluster history-entry">
+      <div class="cluster ahead" id="ahead"><span data-icon="up"></span><span id="ahead-text">未打开仓库</span></div>
+      <button type="button" class="button" id="open-history"><span data-icon="history"></span>提交历史</button>
+    </div>
+  </section>
+  <p class="operation-notice" id="operation-notice" role="status" hidden></p>
+  <main class="workspace">
+    <section class="card files" aria-labelledby="file-title">
+      <header class="bar panel-head">
+        <div class="cluster"><input id="all-files" type="checkbox" class="select-box" aria-label="勾选所有改动文件"><h2 id="file-title">变更文件</h2><span class="count" id="file-count">0</span></div>
+      </header>
+      <div class="file-list" id="file-list"></div>
+      <div class="bar file-foot"><span>提交范围</span><strong id="selection" aria-live="polite">已选 0 个文件</strong></div>
+    </section>
+    <section class="card diff" aria-label="差异预览">
+      <header class="bar panel-head">
+        <div class="cluster"><span data-icon="file"></span><div class="diff-title ellipsis" id="diff-title">差异预览</div></div>
+        <div class="cluster diff-tools" id="diff-tools">
+          <span id="diff-stats"></span>
+          <div class="toggle" role="group" aria-label="差异显示方式">
+            <button type="button" id="unified" aria-pressed="true">统一</button><button type="button" id="side-by-side" aria-pressed="false">并排</button>
+          </div>
+        </div>
+      </header>
+      <div class="diff-body" id="diff-body" tabindex="0" aria-label="文件差异"></div>
+    </section>
+  </main>
+  <section class="card composer" aria-labelledby="message-title">
+    <div class="bar composer-head">
+      <div class="cluster"><span class="composer-icon" data-icon="sparkles"></span><h2 id="message-title"><label for="message">提交信息</label></h2></div>
+      <div class="cluster"><span class="model" id="model-label">deepseek-v4.1-flash</span><button class="button ai" id="generate" type="button"><span data-icon="sparkles"></span>AI 生成</button></div>
+    </div>
+    <textarea id="message" rows="2" placeholder="填写提交信息，或从已选改动生成…" aria-describedby="message-hint"></textarea>
+    <div class="bar message-meta"><span id="message-hint">AI 根据本次勾选的文件生成提交信息</span><span id="message-count">0 字</span></div>
+    <div class="footer" role="group" aria-label="拉取、提交与推送">
+      <div class="status-area">
+        <div class="cluster status" role="status"><span id="status-icon" data-icon="check"></span><span id="status">请选择仓库目录</span></div>
+        <details class="status-details" id="status-details" hidden>
+          <summary>查看错误详情</summary>
+          <pre id="status-output"></pre>
+        </details>
+      </div>
+      <div class="cluster actions">
+        <button type="button" class="button ghost" id="pull"><span data-icon="download"></span>拉取</button>
+        <button type="button" class="button ghost" id="push"><span data-icon="upload"></span>推送</button>
+        <button type="button" class="button" id="commit"><span data-icon="commit"></span><span id="commit-label">提交</span></button>
+        <button type="button" class="button primary" id="commit-push"><span data-icon="upload"></span><span id="commit-push-label">提交并推送</span></button>
+      </div>
+    </div>
+  </section>
+</div>
+<dialog id="branch-dialog" aria-labelledby="branch-dialog-title">
+  <div class="bar dialog-head"><h2 id="branch-dialog-title">分支</h2><button type="button" class="button ghost square" data-close="branch-dialog" aria-label="关闭分支窗口"><span data-icon="close"></span></button></div>
+  <div class="fields">
+    <label>查找分支<input id="branch-search" type="search" placeholder="输入分支名称" autofocus></label>
+    <div id="branch-options" class="branch-tree" role="group" aria-label="选择分支"></div>
+    <p id="branch-feedback" role="status" hidden></p>
+  </div>
+  <div class="cluster wrap dialog-actions">
+    <button type="button" class="button" id="merge-branch">合并到当前分支</button>
+    <button type="button" class="button primary" id="switch-branch">切换分支</button>
+  </div>
+</dialog>
+<dialog id="conflict-dialog" class="conflict-dialog" aria-labelledby="conflict-title">
+  <div class="bar dialog-head">
+    <div><h2 id="conflict-title">解决冲突</h2><p class="conflict-path" id="conflict-path"></p></div>
+    <div class="cluster history-actions">
+      <button type="button" class="button ghost square" id="conflict-fullscreen" aria-label="全屏查看冲突" aria-pressed="false" title="全屏"><span data-icon="maximize"></span></button>
+      <button type="button" class="button ghost square" data-close="conflict-dialog" aria-label="关闭冲突编辑器"><span data-icon="close"></span></button>
+    </div>
+  </div>
+  <div class="fields conflict-body">
+    <p id="conflict-feedback" role="status"></p>
+    <div class="merge-editor" id="merge-editor" hidden>
+      <div class="merge-toolbar bar wrap">
+        <div class="cluster wrap">
+          <button type="button" class="button ghost square" id="merge-prev" aria-label="上一处冲突" title="上一处冲突"><span data-icon="up"></span></button>
+          <button type="button" class="button ghost square" id="merge-next" aria-label="下一处冲突" title="下一处冲突"><span data-icon="up"></span></button>
+          <span id="merge-remaining" role="status"></span>
+        </div>
+        <div class="cluster wrap">
+          <button type="button" class="button ghost" id="merge-edit-file" title="解决所有冲突后，可编辑完整文件">编辑全文</button>
+        </div>
+      </div>
+      <div class="merge-columns" role="group" aria-label="逐行解决冲突">
+        <div class="merge-band merge-headings">
+          <h3 id="merge-ours-title">当前分支</h3><h3 class="merge-center-heading">合并结果</h3><h3 id="merge-theirs-title">合入分支</h3>
+        </div>
+        <div id="merge-bands"></div>
+      </div>
+    </div>
+    <div class="conflict-panes" id="conflict-panes" hidden>
+      <section class="conflict-pane" aria-labelledby="conflict-ours-title">
+        <h3 id="conflict-ours-title">当前分支</h3>
+        <textarea id="conflict-ours" readonly spellcheck="false" wrap="off" aria-labelledby="conflict-ours-title"></textarea>
+      </section>
+      <section class="conflict-pane" aria-labelledby="conflict-result-title">
+        <h3 id="conflict-result-title">合并结果</h3>
+        <textarea id="conflict-result" spellcheck="false" wrap="off" aria-labelledby="conflict-result-title"></textarea>
+      </section>
+      <section class="conflict-pane" aria-labelledby="conflict-theirs-title">
+        <h3 id="conflict-theirs-title">合入分支</h3>
+        <textarea id="conflict-theirs" readonly spellcheck="false" wrap="off" aria-labelledby="conflict-theirs-title"></textarea>
+      </section>
+    </div>
+  </div>
+  <div class="cluster wrap dialog-actions">
+    <button type="button" class="button ghost" id="reload-conflict">重新读取</button>
+    <button type="button" class="button" id="accept-ours">采用当前分支</button>
+    <button type="button" class="button" id="accept-theirs">采用合入分支</button>
+    <button type="button" class="button primary" id="save-conflict">保存并暂存</button>
+  </div>
+</dialog>
+<dialog id="history-dialog" class="history-dialog" aria-labelledby="history-title">
+  <div class="bar dialog-head">
+    <div class="cluster wrap"><h2 id="history-title">提交历史</h2><div class="cluster branch"><span data-icon="branch"></span><span class="ellipsis" id="history-branch"></span></div></div>
+    <div class="cluster history-actions">
+      <button type="button" class="button ghost square" id="history-fullscreen" aria-label="全屏查看提交历史" aria-pressed="false" title="全屏"><span data-icon="maximize"></span></button>
+      <button type="button" class="button ghost square" data-close="history-dialog" aria-label="关闭提交历史" autofocus><span data-icon="close"></span></button>
+    </div>
+  </div>
+  <div class="history-layout" id="history-layout">
+    <div class="history-sidebar">
+      <div class="history-list" id="history-list" role="group" aria-label="提交记录与分支关系"></div>
+      <button type="button" class="button ghost" id="more-history" hidden>加载更多</button>
+    </div>
+    <div class="history-divider" id="history-divider" role="separator" tabindex="0" aria-label="提交历史列表宽度" aria-orientation="vertical" aria-controls="history-list" aria-valuemin="20" aria-valuemax="80" aria-valuenow="57" title="拖动调整宽度，双击恢复默认"></div>
+    <section class="history-detail" id="history-detail" aria-label="提交详情">
+      <div class="history-summary">
+        <h3 id="history-subject"></h3>
+        <div class="cluster wrap history-meta"><code class="history-hash" id="history-hash"></code><span id="history-author"></span><span id="history-date"></span><span id="history-status"></span></div>
+        <p class="history-meta" id="history-parents" hidden></p>
+        <p class="history-message" id="history-message"></p>
+        <button type="button" class="button" id="undo-commit" hidden>撤销提交</button>
+      </div>
+      <div class="history-files">
+        <h3 id="history-files-title">改动文件</h3>
+        <div id="history-files" role="group" aria-labelledby="history-files-title"></div>
+      </div>
+      <div class="history-diff" id="history-diff" tabindex="0" aria-label="提交中的文件差异"></div>
+    </section>
+  </div>
+</dialog>
+<dialog id="undo-commit-dialog" aria-labelledby="undo-commit-title" aria-describedby="undo-commit-effect">
+  <div class="bar dialog-head"><h2 id="undo-commit-title">撤销本地提交</h2></div>
+  <div class="fields">
+    <p class="undo-commit-target" id="undo-commit-target"></p>
+    <p id="undo-commit-effect"></p>
+    <p class="dialog-error" id="undo-commit-error" role="alert" hidden></p>
+  </div>
+  <div class="cluster dialog-actions">
+    <button type="button" class="button" id="cancel-undo-commit" data-close="undo-commit-dialog" autofocus>取消</button>
+    <button type="button" class="button primary" id="confirm-undo-commit">确认撤销</button>
+  </div>
+</dialog>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <form id="settings-form" method="dialog">
+    <div class="bar dialog-head"><h2 id="settings-title">AI 生成设置</h2><button type="button" class="button ghost square" data-close="settings-dialog" aria-label="关闭"><span data-icon="close"></span></button></div>
+    <div class="fields">
+      <label>模型提供方<input type="text" value="OpenAI Compatible API" readonly></label>
+      <label>接口地址<input type="url" id="api-url" placeholder="https://api.example.com/v1" required></label>
+      <div class="field-group">
+        <label for="api-key">API Key</label>
+        <div class="field-with-action">
+          <input type="password" id="api-key" autocomplete="off">
+          <button type="button" class="button square ghost field-action" id="toggle-api-key" aria-label="显示 API Key" aria-pressed="false" title="显示 API Key"><span data-icon="eye"></span></button>
+        </div>
+      </div>
+      <div class="field-group">
+        <label for="api-model">模型名称</label>
+        <div class="field-with-actions">
+          <input type="text" id="api-model" value="deepseek-v4.1-flash" autocomplete="off" aria-autocomplete="list" aria-controls="api-model-options" aria-expanded="false" required>
+          <button type="button" class="button square ghost field-action" id="toggle-api-models" aria-label="展开模型列表" aria-expanded="false" title="展开模型列表"><span data-icon="chevron"></span></button>
+          <button type="button" class="button model-fetch" id="fetch-api-models"><span data-icon="refresh"></span><span>获取模型</span></button>
+        </div>
+      </div>
+      <div class="model-options" id="api-model-options" role="listbox" aria-label="可用模型" hidden></div>
+      <p class="field-feedback" id="model-fetch-feedback" role="status">从当前接口读取可选模型</p>
+      <label>生成规则<textarea id="api-rules" rows="8"></textarea></label>
+      <div class="form-row">
+        <label>最大输出 Token<input type="number" id="api-tokens" min="32" max="65536" value="65535" required></label>
+        <label>最大 Diff 字符数<input type="number" id="api-diff-limit" min="1000" max="1000000" value="6000" required></label>
+        <label>超时（秒）<input type="number" id="api-timeout" min="1" value="45" required></label>
+      </div>
+      <p>密钥保存在 Windows 凭据管理器。点击 AI 生成时，本次所选文件的差异会发送到配置的接口。</p>
+    </div>
+    <div class="cluster dialog-actions"><button type="button" class="button" data-close="settings-dialog">取消</button><button type="submit" class="button primary">应用</button></div>
+  </form>
+</dialog>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Git Center · 提交工作区</title>
+<style>
+  :root {
+    font-family: Inter, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    color: #0f172a;
+    background: #f8fafc;
+    font-size: 14px;
+    --ink: #0f172a;
+    --muted: #516177;
+    --line: #e2e8f0;
+    --soft: #f8fafc;
+    --field: #f1f5f9;
+    --accent: #6d28d9;
+    --accent-strong: #5b21b6;
+    --accent-soft: #f1eafe;
+    --card-radius: 18px;
+    --card-shadow: 0 1px 2px #0f172a08;
+    --mono: "Cascadia Code", Consolas, monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; padding: 0 24px 24px; background: linear-gradient(#fff 0 63px, var(--line) 63px 64px, transparent 64px); }
+  h1, h2, p { margin: 0; }
+  button, input, textarea { font: inherit; }
+  button, summary { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .48; }
+  :focus-visible { outline: 2px solid #8b5cf6; outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .shell { max-width: 1280px; min-height: calc(100dvh - 24px); margin: auto; display: flex; flex-direction: column; gap: 16px; }
+  .bar, .cluster { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .bar { justify-content: space-between; }
+  .wrap { flex-wrap: wrap; }
+  .icon { width: 17px; height: 17px; flex: 0 0 auto; vertical-align: middle; }
+  .icon-source { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .topbar { min-height: 64px; padding: 8px 0; position: relative; z-index: 1; }
+  .topbar > .cluster { gap: 14px; }
+  .brand { font-size: 16px; font-weight: 750; letter-spacing: -.03em; white-space: nowrap; }
+  .brand-mark { width: 35px; height: 35px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #7264eb, #7e22ce); border-radius: 11px; box-shadow: 0 2px 5px #6d28d92b; }
+  .brand-mark .icon { width: 20px; height: 20px; }
+  .divider { height: 24px; width: 1px; background: var(--line); }
+  .branch { max-width: 220px; background: var(--field); padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; color: #475569; font: 12px var(--mono); gap: 6px; }
+  .branch .icon, .ahead .icon { width: 14px; height: 14px; }
+  .ellipsis { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .preview { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  details { position: relative; min-width: 0; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::marker { content: ""; }
+  summary.button { max-width: 250px; }
+  .popover { position: absolute; z-index: 2; top: calc(100% + 8px); left: 0; width: 238px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 10px 26px #0f172a1a; }
+  .popover p { padding: 6px 8px; font-size: 12px; color: var(--muted); }
+  .popover button { display: flex; gap: 8px; align-items: center; width: 100%; border: 0; border-radius: 5px; background: transparent; padding: 8px; color: var(--ink); text-align: left; }
+  .popover button:hover { background: var(--accent-soft); color: var(--accent-strong); }
+  .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 0 12px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 10px; font-weight: 600; white-space: nowrap; transition: background-color .15s, border-color .15s, color .15s; }
+  .button:hover:not(:disabled), summary.button:hover { background: var(--soft); border-color: #c4b5fd; }
+  .button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  .button.square { width: 38px; padding: 0; }
+  .button.primary { padding-inline: 16px; background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 2px 4px #6d28d926; }
+  .button.primary:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); }
+  .button.ai { border-color: #ddd6fe; background: #f5f3ff; color: var(--accent-strong); }
+  .button.ai:hover:not(:disabled) { background: #ede9fe; border-color: #c4b5fd; }
+  .workbar { min-height: 77px; padding: 5px 0; }
+  .workbar > div { min-width: 0; }
+  h1 { font-size: 30px; line-height: 1.25; font-weight: 720; letter-spacing: -.045em; }
+  .repo-path { margin-top: 8px; color: var(--muted); font: 12px var(--mono); }
+  .ahead { gap: 6px; flex: 0 0 auto; padding: 7px 10px; border-radius: 999px; background: #ede9fe; color: var(--accent-strong); font-size: 12px; font-weight: 650; }
+  .ahead.quiet { color: #166534; background: #dcfce7; }
+  .workspace { flex: 1; display: grid; grid-template-columns: clamp(250px, 27%, 332px) minmax(0, 1fr); gap: 16px; min-height: 350px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: var(--card-radius); box-shadow: var(--card-shadow); }
+  .files, .diff { min-width: 0; display: flex; flex-direction: column; }
+  .panel-head { min-height: 55px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+  h2 { font-size: 14px; font-weight: 700; }
+  .count { border-radius: 999px; padding: 3px 7px; color: var(--accent-strong); background: var(--accent-soft); font: 11px var(--mono); }
+  .select-box { width: 15px; height: 15px; margin: 0; flex: 0 0 auto; accent-color: var(--accent); cursor: pointer; }
+  .file-list { flex: 1; padding: 7px 9px; }
+  .file-group { margin: 6px 8px 4px; font-size: 12px; color: var(--muted); gap: 6px; }
+  .file-group .icon { width: 13px; height: 13px; }
+  .file-row { display: flex; align-items: center; gap: 9px; padding: 0 9px; border-radius: 9px; }
+  .file-row:hover { background: var(--field); }
+  .file-row.active { background: var(--accent-soft); }
+  .file-row.active .file-button > .icon, .file-row.active .file-name { color: var(--accent-strong); }
+  .file-button { display: flex; align-items: center; text-align: left; gap: 8px; width: 100%; min-width: 0; min-height: 39px; border: 0; background: transparent; color: var(--ink); padding: 2px 0; }
+  .file-button > .icon { color: #64748b; }
+  .file-text { min-width: 0; flex: 1; }
+  .file-name, .file-path { display: block; }
+  .file-name { font-size: 13px; font-weight: 650; }
+  .file-path { margin-top: 3px; color: var(--muted); font: 11px var(--mono); }
+  .file-flag { width: 19px; height: 19px; display: grid; place-items: center; border-radius: 4px; color: #785419; background: #faefd9; font: 600 11px var(--mono); }
+  .file-flag.new { color: #216448; background: #e3f4e8; }
+  .file-foot { min-height: 35px; padding: 6px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .file-foot strong { color: var(--accent-strong); }
+  .diff-title { flex: 1; color: var(--muted); font: 12px var(--mono); }
+  .diff-title strong { color: var(--ink); }
+  .diff-tools { flex: 0 0 auto; }
+  #diff-stats { font: 12px var(--mono); white-space: nowrap; }
+  .plus { color: #1b6f46; }
+  .minus { color: #aa3c4c; }
+  .toggle { display: flex; padding: 3px; border-radius: 9px; background: var(--field); }
+  .toggle button { border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); padding: 4px 8px; font-size: 11px; }
+  .toggle button[aria-pressed="true"] { background: #fff; color: var(--accent-strong); border-color: var(--line); font-weight: 650; box-shadow: var(--card-shadow); }
+  .diff-body { flex: 1; min-width: 0; overflow: auto; border-radius: 0 0 var(--card-radius) var(--card-radius); }
+  .diff-body:focus-visible { outline-offset: -2px; }
+  .code-block { min-width: max-content; font: 12px/20px var(--mono); }
+  .hunk-head { min-height: 28px; padding: 4px 11px; background: var(--field); color: #475569; }
+  .hunk-head span:last-child { color: var(--muted); }
+  .code-line { display: grid; grid-template-columns: 38px 38px 21px 1fr; min-height: 20px; }
+  .number { text-align: right; padding-right: 8px; color: #586c7f; user-select: none; }
+  .code-line .number:nth-child(2), .cell .number { border-right: 1px solid #91a3b02b; }
+  .sign { text-align: center; user-select: none; }
+  .code { white-space: pre; padding-right: 18px; }
+  .added { background: #eaf7ee; }
+  .removed { background: #fceef0; }
+  .added .sign, .added .number { color: #247048; }
+  .removed .sign, .removed .number { color: #a13f50; }
+  .keyword { color: #75439b; }
+  .string { color: #21694a; }
+  .split-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 20px; }
+  .cell { display: grid; grid-template-columns: 36px 18px 1fr; }
+  .cell:first-child, .split-label:first-child { border-right: 1px solid var(--line); }
+  .cell.blank { background: #f3f6f8; }
+  .split-label { color: var(--muted); padding: 4px 12px; background: #f7f9fb; }
+  .empty { display: grid; justify-items: center; align-content: center; min-height: 165px; gap: 7px; color: var(--muted); }
+  .empty .icon { width: 23px; height: 23px; }
+  .composer { padding: 14px 17px 0; }
+  .composer-head { margin-bottom: 10px; }
+  .composer-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: #fff; background: linear-gradient(135deg, #8b5cf6, #7e22ce); }
+  .composer-icon .icon { width: 16px; height: 16px; }
+  .model { color: var(--muted); font: 11px var(--mono); }
+  #message { display: block; width: 100%; min-height: 67px; resize: vertical; padding: 9px 11px; border: 1px solid transparent; border-radius: 12px; background: var(--field); color: var(--ink); line-height: 1.55; }
+  #message::placeholder { color: var(--muted); }
+  #message:focus-visible { outline-offset: 0; }
+  .message-meta { color: var(--muted); font-size: 11px; margin: 7px 0 11px; }
+  .footer { margin: 0 -17px; padding: 9px 17px; min-height: 59px; border-top: 1px solid var(--line); }
+  .status { font-size: 12px; color: var(--muted); }
+  .status .icon { color: var(--accent); }
+  .status span:last-child { overflow-wrap: anywhere; }
+  dialog { width: min(500px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--line); border-radius: var(--card-radius); color: var(--ink); box-shadow: 0 20px 60px #0f172a38; }
+  dialog::backdrop { background: #0f172a58; }
+  .dialog-head, .dialog-actions { padding: 12px 18px; }
+  .dialog-head { border-bottom: 1px solid var(--line); }
+  .dialog-actions { justify-content: flex-end; background: var(--soft); border-top: 1px solid var(--line); }
+  .history-entry { flex: 0 0 auto; }
+  .history-dialog { width: min(1160px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
+  .history-dialog .dialog-head { padding-block: 15px; }
+  .history-layout { display: grid; grid-template-columns: minmax(0, 57%) minmax(0, 1fr); min-height: min(525px, 72dvh); }
+  .history-list { min-width: 0; max-height: min(525px, 72dvh); overflow: auto; background: var(--soft); border-right: 1px solid var(--line); }
+  .history-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; width: 100%; height: 48px; padding: 0 11px 0 0; text-align: left; border: 0; color: var(--ink); background: transparent; }
+  .history-row:hover { background: var(--field); }
+  .history-row[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
+  .history-row:focus-visible { position: relative; z-index: 1; outline-offset: -2px; }
+  .history-graph { display: block; width: 52px; height: 48px; overflow: visible; pointer-events: none; }
+  .graph-primary { color: #7c3aed; }
+  .graph-secondary { color: #2563a9; }
+  .graph-path { stroke: currentColor; stroke-width: 1.65; fill: none; }
+  .graph-node { fill: currentColor; stroke: var(--graph-surface, var(--soft)); stroke-width: 1.4; }
+  .graph-ring { fill: var(--graph-surface, var(--soft)); stroke: currentColor; stroke-width: 1.5; }
+  .history-row[aria-pressed="true"] :is(.graph-node, .graph-ring) { --graph-surface: var(--accent-soft); }
+  .history-row-main { display: grid; min-width: 0; gap: 4px; }
+  .history-row-main .cluster { gap: 6px; }
+  .history-subject { min-width: 0; flex: 1; font-size: 13px; font-weight: 650; }
+  .history-refs { flex: 0 1 auto; max-width: 51%; }
+  .history-ref { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 5px; border-radius: 6px; color: var(--accent-strong); background: #e9ddfc; font: 10px/1.5 var(--mono); }
+  .history-ref .icon { width: 11px; height: 11px; }
+  .history-ref.remote { color: #334155; background: #e2e8f0; }
+  .history-ref.secondary { color: #1e40af; background: #dbeafe; }
+  .history-meta { font-size: 11px; color: var(--muted); }
+  .history-hash { font-family: var(--mono); }
+  .history-row-date { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .history-pending { padding: 2px 6px; border-radius: 999px; color: var(--accent-strong); background: #e9ddfc; white-space: nowrap; }
+  .history-detail { min-width: 0; max-height: min(525px, 72dvh); overflow: auto; }
+  .history-summary { display: grid; gap: 9px; padding: 17px; border-bottom: 1px solid var(--line); }
+  .history-summary h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+  .history-summary .history-meta { font-size: 12px; }
+  .history-message { color: var(--muted); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .history-files { padding: 11px 17px; }
+  .history-files h3 { margin: 0 0 6px; font-size: 12px; }
+  .history-file-button { display: flex; align-items: center; gap: 7px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; color: var(--ink); background: transparent; text-align: left; font: 12px var(--mono); }
+  .history-file-button:hover { background: var(--soft); }
+  .history-file-button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); }
+  .history-file-button .icon { width: 14px; height: 14px; color: var(--muted); }
+  .history-diff { min-width: 0; overflow: auto; border-top: 1px solid var(--line); }
+  .fields { display: grid; gap: 12px; padding: 16px 18px; }
+  .fields label { display: grid; gap: 5px; min-width: 0; font-size: 12px; font-weight: 600; }
+  .fields input, .fields textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: var(--soft); font-weight: 400; }
+  .fields input:disabled, .fields input[readonly] { background: var(--field); }
+  .fields p { color: var(--muted); font-size: 12px; }
+  .form-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 970px) { body { padding-inline: 16px; } }
+  @media (max-width: 680px) {
+    body { padding: 0 12px 16px; background: linear-gradient(#fff 0 55px, var(--line) 55px 56px, transparent 56px); }
+    .shell { min-height: calc(100dvh - 16px); gap: 12px; }
+    .topbar { min-height: 56px; }
+    .topbar > .cluster { gap: 6px; } .branch { max-width: 115px; }
+    .preview, .brand-text, .divider, .model { display: none; }
+    .popover { left: -40px; }
+    .workbar { min-height: 63px; padding: 6px 0; } h1 { font-size: 23px; }
+    .history-layout { grid-template-columns: minmax(0, 1fr); }
+    .history-list { max-height: 242px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .history-detail { max-height: none; overflow: visible; }
+    .workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .file-list { max-height: 180px; overflow: auto; }
+    .panel-head { min-height: 42px; padding-inline: 9px; }
+    .diff-body { min-height: 180px; }
+    .composer, .footer { padding-inline: 12px; }
+    .footer { margin-inline: -12px; flex-wrap: wrap; } .footer .actions { margin-left: auto; }
+  }
+  @media (max-width: 400px) { .workbar { flex-wrap: wrap; } .workbar > :first-child { flex: 1 0 100%; } .history-row-date { display: none; } .footer .actions { gap: 5px; } .footer .button { padding-inline: 8px; } }
+  @media (max-width: 350px) { #diff-stats { display: none; } .brand-mark { width: 29px; height: 29px; } }
+  @media (prefers-reduced-motion: reduce) { .button { transition: none; } }
+</style>
+</head>
+<body>
+<svg class="icon-source" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="19" r="2.5"/><path d="M6 7.5v9m12-8c0 4-4 6-12 6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><path fill="white" d="M7 4h3v4H7zM14 10h3v4h-3zM9 16h3v4H9z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7M9 14l-2 2 2 2m6-4 2 2-2 2"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5m-5 5 5-5 5 5"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m-4 4 4-4 4 4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-commit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M3 12h5m8 0h5"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.6 7M3 5v6h6m3-4v5l3 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.6 2.6L16 9"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m10 3 1.8 5.3L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.7L10 3Zm8 10 1 2.9 3 1.1-3 1-1 3-1.1-3-2.9-1 2.9-1L18 13Z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+<div class="shell">
+  <header class="bar topbar">
+    <div class="cluster">
+      <div class="cluster brand"><span class="brand-mark" data-icon="branch"></span><span class="brand-text">Git Center</span></div>
+      <span class="divider" aria-hidden="true"></span>
+      <details id="repo-menu">
+        <summary class="button ghost"><span data-icon="folder"></span><span class="ellipsis" id="repo-name">git-center</span><span data-icon="chevron"></span></summary>
+        <div class="popover">
+          <p>最近打开</p>
+          <button type="button" id="recent"><span data-icon="folder"></span>git-center</button>
+          <button type="button" id="open-repo"><span data-icon="folder"></span>打开目录…</button>
+        </div>
+      </details>
+    </div>
+    <div class="cluster">
+      <div class="cluster branch" aria-label="当前分支"><span data-icon="branch"></span><span class="ellipsis">feature/commit-flow</span></div>
+      <span class="preview">交互原型</span>
+      <button class="button square" type="button" id="settings" aria-label="AI 生成设置" title="AI 生成设置"><span data-icon="settings"></span></button>
+    </div>
+  </header>
+  <section class="bar workbar" aria-label="仓库状态">
+    <div><h1>提交工作区</h1><p class="repo-path ellipsis" id="repo-path">D:\project\git-center</p></div>
+    <div class="cluster history-entry">
+      <div class="cluster ahead" id="ahead"><span data-icon="up"></span><span id="ahead-text">2 个待推送</span></div>
+      <button type="button" class="button" id="open-history"><span data-icon="history"></span>提交历史</button>
+    </div>
+  </section>
+  <main class="workspace">
+    <section class="card files" aria-labelledby="file-title">
+      <header class="bar panel-head">
+        <div class="cluster"><input id="all-files" type="checkbox" class="select-box" aria-label="勾选所有改动文件"><h2 id="file-title">变更文件</h2><span class="count" id="file-count">6</span></div>
+      </header>
+      <div class="file-list" id="file-list"></div>
+      <div class="bar file-foot"><span>提交范围</span><strong id="selection" aria-live="polite">已选 3 个文件</strong></div>
+    </section>
+    <section class="card diff" aria-label="差异预览">
+      <header class="bar panel-head">
+        <div class="cluster"><span data-icon="file"></span><div class="diff-title ellipsis" id="diff-title">差异预览</div></div>
+        <div class="cluster diff-tools" id="diff-tools">
+          <span id="diff-stats"></span>
+          <div class="toggle" role="group" aria-label="差异显示方式">
+            <button type="button" id="unified" aria-pressed="true">统一</button><button type="button" id="side-by-side" aria-pressed="false">并排</button>
+          </div>
+        </div>
+      </header>
+      <div class="diff-body" id="diff-body" tabindex="0" aria-label="文件差异"></div>
+    </section>
+  </main>
+  <section class="card composer" aria-labelledby="message-title">
+    <div class="bar composer-head">
+      <div class="cluster"><span class="composer-icon" data-icon="sparkles"></span><h2 id="message-title"><label for="message">提交信息</label></h2></div>
+      <div class="cluster"><span class="model" id="model-label">deepseek-v4.1-flash</span><button class="button ai" id="generate" type="button"><span data-icon="sparkles"></span>AI 生成</button></div>
+    </div>
+    <textarea id="message" rows="2" placeholder="填写提交信息，或从已选改动生成…" aria-describedby="message-hint"></textarea>
+    <div class="bar message-meta"><span id="message-hint">AI 根据本次勾选的文件生成提交信息</span><span id="message-count">0 字</span></div>
+    <div class="bar footer" role="group" aria-label="提交与推送">
+      <div class="cluster status" role="status"><span data-icon="check"></span><span id="status">目标远程 origin/feature/commit-flow</span></div>
+      <div class="cluster actions">
+        <button type="button" class="button ghost" id="push"><span data-icon="upload"></span>推送</button>
+        <button type="button" class="button" id="commit"><span data-icon="commit"></span>提交</button>
+        <button type="button" class="button primary" id="commit-push"><span data-icon="upload"></span>提交并推送</button>
+      </div>
+    </div>
+  </section>
+</div>
+<dialog id="history-dialog" class="history-dialog" aria-labelledby="history-title">
+  <div class="bar dialog-head">
+    <div class="cluster wrap"><h2 id="history-title">提交历史</h2><div class="cluster branch"><span data-icon="branch"></span><span class="ellipsis" id="history-branch"></span></div></div>
+    <button type="button" class="button ghost square" data-close="history-dialog" aria-label="关闭提交历史"><span data-icon="close"></span></button>
+  </div>
+  <div class="history-layout">
+    <div class="history-list" id="history-list" role="group" aria-label="提交记录与分支关系"></div>
+    <section class="history-detail" id="history-detail" aria-label="提交详情">
+      <div class="history-summary">
+        <h3 id="history-subject"></h3>
+        <div class="cluster wrap history-meta"><code class="history-hash" id="history-hash"></code><span id="history-author"></span><span id="history-date"></span><span id="history-status"></span></div>
+        <p class="history-meta" id="history-parents" hidden></p>
+        <p class="history-message" id="history-message"></p>
+      </div>
+      <div class="history-files">
+        <h3 id="history-files-title">改动文件</h3>
+        <div id="history-files" role="group" aria-labelledby="history-files-title"></div>
+      </div>
+      <div class="history-diff" id="history-diff" tabindex="0" aria-label="提交中的文件差异"></div>
+    </section>
+  </div>
+</dialog>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <form id="settings-form" method="dialog">
+    <div class="bar dialog-head"><h2 id="settings-title">AI 生成设置</h2><button type="button" class="button ghost square" data-close="settings-dialog" aria-label="关闭"><span data-icon="close"></span></button></div>
+    <div class="fields">
+      <label>模型提供方<input type="text" value="OpenAI Compatible API" readonly></label>
+      <label>接口地址<input type="url" placeholder="https://api.example.com/v1"></label>
+      <label>API Key<input type="password" placeholder="原型无需真实密钥" disabled></label>
+      <label>模型名称<input type="text" id="api-model" value="deepseek-v4.1-flash" required></label>
+      <label>生成规则<textarea rows="2">使用简洁的中文描述本次改动，按 Conventional Commits 格式输出。</textarea></label>
+      <div class="form-row">
+        <label>最大输出 Token<input type="number" min="32" max="65536" value="65535" required></label>
+        <label>最大 Diff 字符数<input type="number" min="1000" max="1000000" value="6000" required></label>
+        <label>超时（秒）<input type="number" min="1" value="45" required></label>
+      </div>
+      <p>生成结果使用示例数据。</p>
+    </div>
+    <div class="cluster dialog-actions"><button type="button" class="button" data-close="settings-dialog">取消</button><button type="submit" class="button primary">应用</button></div>
+  </form>
+</dialog>
+<dialog id="repo-dialog" aria-labelledby="repo-title">
+  <form id="repo-form" method="dialog">
+    <div class="bar dialog-head"><h2 id="repo-title">打开仓库目录</h2><button type="button" class="button ghost square" data-close="repo-dialog" aria-label="关闭"><span data-icon="close"></span></button></div>
+    <div class="fields"><label>目录路径<input type="text" id="folder-path" required></label><p>路径用于预览仓库切换，变更列表使用示例数据。</p></div>
+    <div class="cluster dialog-actions"><button type="button" class="button" data-close="repo-dialog">取消</button><button type="submit" class="button primary">打开</button></div>
+  </form>
+</dialog>
+<script>
+  'use strict';
+
+  const files = [
+    { name: 'push.ts', folder: 'src/git', type: 'M', scope: 'git', summary: '支持独立推送待发布提交', hunks: [
+      { before: 18, after: 18, context: 'export class GitService', lines: [
+        '   constructor(private readonly runner: GitRunner) {}',
+        ' ',
+        '-  async push(): Promise<void> {',
+        "-    await this.runner.run(['push']);",
+        '+  async push(branch: string): Promise<void> {',
+        '+    const upstream = await this.getUpstream(branch);',
+        "+    await this.runner.run(['push', upstream.remote, branch]);",
+        '   }'
+      ] },
+      { before: 38, after: 39, context: 'export class GitService', lines: [
+        '   async getUpstream(branch: string) {',
+        '-    return this.runner.upstream(branch);',
+        '+    const upstream = await this.runner.upstream(branch);',
+        '+    if (!upstream) throw new Error("缺少远程跟踪分支");',
+        '+    return upstream;',
+        '   }',
+        ' }'
+      ] }
+    ] },
+    { name: 'commit.ts', folder: 'src/git', type: 'M', scope: 'git', summary: '允许仅提交选中的文件', hunks: [
+      { before: 12, after: 12, context: 'export class CommitService', lines: [
+        '-  async commit(message: string) {',
+        "-    return this.runner.run(['commit', '-m', message]);",
+        '+  async commit(message: string, paths: string[]) {',
+        "+    return this.runner.run(['commit', '-m', message, '--', ...paths]);",
+        '   }'
+      ] }
+    ] },
+    { name: 'CommitPanel.tsx', folder: 'src/components', type: 'M', scope: 'ui', summary: '为提交面板增加推送入口', hunks: [
+      { before: 48, after: 48, context: 'export function CommitPanel', lines: [
+        '     <footer className="commit-actions">',
+        '+      <Button onClick={onPush}>推送</Button>',
+        '       <Button onClick={onCommit}>提交</Button>',
+        '+      <Button onClick={onCommitAndPush}>提交并推送</Button>',
+        '     </footer>'
+      ] }
+    ] },
+    { name: 'gitStore.ts', folder: 'src/state', type: 'M', scope: 'git', summary: '跟踪待推送提交数', hunks: [
+      { before: 6, after: 6, context: 'type GitState', lines: [
+        '   branch: string;',
+        '+  aheadCount: number;',
+        '   changedFiles: ChangedFile[];'
+      ] }
+    ] },
+    { name: 'push.test.ts', folder: 'tests/git', type: 'A', scope: 'git', summary: '补充推送流程测试', hunks: [
+      { before: 0, after: 1, context: '', lines: [
+        "+import { describe, expect, it } from 'vitest';",
+        '+',
+        "+describe('push', () => {",
+        "+  it('pushes commits to the upstream branch', async () => {",
+        '+    const git = createTestRepository();',
+        "+    await expect(git.push('main')).resolves.toBeUndefined();",
+        '+  });',
+        '+});'
+      ] }
+    ] },
+    { name: 'ai.example.json', folder: 'config', type: 'A', scope: 'ai', summary: '添加 AI 生成配置示例', hunks: [
+      { before: 0, after: 1, context: '', lines: [
+        '+{',
+        '+  "baseUrl": "https://api.example.com/v1",',
+        '+  "model": "deepseek-v4.1-flash",',
+        '+  "maxDiffChars": 6000,',
+        '+  "timeoutSeconds": 45',
+        '+}'
+      ] }
+    ] }
+  ];
+
+  function historicalFile(folder, name, before, context, lines) {
+    return { folder, name, hunks: [{ before, after: before, context, lines }] };
+  }
+
+  const sampleHistory = [
+    { hash: 'd8f39a1', parents: ['c6a7b20'], author: '陈晨', date: '2026-12-17 09:42', message: 'refactor(git): 统一 Git 命令返回格式', pending: true, files: [
+      historicalFile('src/git', 'runner.ts', 24, 'export class GitRunner', [
+        '-    return stdout.trim();',
+        '+    return { stdout: stdout.trim(), stderr: stderr.trim() };'
+      ]),
+      historicalFile('tests/git', 'runner.test.ts', 17, '', [
+        "-    expect(result).toBe('main');",
+        "+    expect(result.stdout).toBe('main');"
+      ])
+    ] },
+    { hash: 'c6a7b20', parents: ['7c3c92e'], author: '陈晨', date: '2026-12-17 09:15', message: 'fix(ui): 保留变更列表的选中状态', pending: true, files: [
+      historicalFile('src/components', 'FileChanges.tsx', 35, 'export function FileChanges', [
+        '-    setSelectedPaths(new Set());',
+        '+    setSelectedPaths(previous => keepVisiblePaths(previous, files));'
+      ])
+    ] },
+    { hash: '7c3c92e', parents: ['4a68d19', '5e9d7a4'], author: '陈晨', date: '2026-12-17 08:57', message: 'merge: 合并 AI 生成配置分支', files: [
+      historicalFile('src/ai', 'config.ts', 8, 'export interface AiConfig', [
+        '   timeoutSeconds: number;',
+        '+  baseUrl: string;',
+        '+  model: string;'
+      ])
+    ] },
+    { hash: '5e9d7a4', parents: ['9fe2c46'], secondary: true, ref: 'feature/ai-config', author: '周宁', date: '2026-12-16 17:26', message: 'feat(ai): 添加提交信息生成配置\n\n支持 OpenAI 兼容接口和自定义模型名称。', files: [
+      historicalFile('src/ai', 'config.ts', 8, 'export interface AiConfig', [
+        '   timeoutSeconds: number;',
+        '+  baseUrl: string;',
+        '+  model: string;'
+      ])
+    ] },
+    { hash: '4a68d19', parents: ['1b7af36'], author: '陈晨', date: '2026-12-16 16:41', message: 'fix(diff): 对齐并排视图的空白行', files: [
+      historicalFile('src/components', 'DiffPanel.tsx', 51, 'function renderRow', [
+        '-  if (!line) return null;',
+        '+  if (!line) return <EmptyDiffCell />;'
+      ])
+    ] },
+    { hash: '9fe2c46', parents: ['1b7af36'], secondary: true, author: '周宁', date: '2026-12-16 15:32', message: 'feat(ai): 增加提交信息提示词模板', files: [
+      historicalFile('src/ai', 'prompt.ts', 6, '', [
+        '+export const defaultPrompt = "用简洁的中文描述本次改动。";'
+      ])
+    ] },
+    { hash: '1b7af36', parents: ['8c21f05'], author: '陈晨', date: '2026-12-16 14:08', message: 'feat(diff): 添加文件差异预览', files: [
+      historicalFile('src/components', 'DiffPanel.tsx', 24, 'export function DiffPanel', [
+        '-  return <EmptyState />;',
+        '+  return <DiffView lines={file.diff} />;'
+      ])
+    ] },
+    { hash: '8c21f05', parents: [], author: '周宁', date: '2026-12-16 10:33', message: 'feat(repo): 记录最近打开的仓库', files: [
+      historicalFile('src/state', 'recentRepos.ts', 1, '', [
+        ' export const recentRepos = new Set<string>();',
+        '+export const rememberRepo = (path: string) => recentRepos.add(path);'
+      ])
+    ] }
+  ];
+
+  const get = id => document.getElementById(id);
+  const list = get('file-list');
+  const diff = get('diff-body');
+  const message = get('message');
+  const all = get('all-files');
+  const status = get('status');
+  const branch = 'feature/commit-flow';
+  const target = 'origin/' + branch;
+  const samplePath = get('repo-path').textContent;
+  let remaining = [...files];
+  let selected = new Set([files[0], files[1], files[4]]);
+  let active = files[0];
+  let commits = sampleHistory.map(commit => ({ ...commit }));
+  let sideBySide = false;
+
+  function icon(name) {
+    return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  }
+
+  document.querySelectorAll('[data-icon]').forEach(node => { node.innerHTML = icon(node.dataset.icon); });
+
+  function escapeHtml(value) {
+    const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return String(value).replace(/[&<>"']/g, character => entities[character]);
+  }
+
+  function emptyState(label) {
+    return '<div class="empty">' + icon('check') + '<span>' + label + '</span></div>';
+  }
+
+  function sync() {
+    const count = selected.size;
+    const ahead = commits.filter(commit => commit.pending).length;
+    all.checked = count > 0 && count === remaining.length;
+    all.indeterminate = count > 0 && count < remaining.length;
+    all.disabled = remaining.length === 0;
+    get('file-count').textContent = remaining.length;
+    get('selection').textContent = '已选 ' + count + ' 个文件';
+    get('message-count').textContent = Array.from(message.value).length + ' 字';
+    get('ahead').classList.toggle('quiet', ahead === 0);
+    get('ahead-text').textContent = ahead ? ahead + ' 个待推送' : '已同步';
+    get('push').disabled = ahead === 0;
+    get('commit').disabled = !count || !message.value.trim();
+    get('commit-push').disabled = get('commit').disabled;
+    get('generate').disabled = count === 0;
+  }
+
+  function renderFiles() {
+    list.replaceChildren();
+    if (!remaining.length) {
+      list.innerHTML = emptyState('没有待提交的改动');
+      return;
+    }
+    for (const [type, label] of [['M', '已修改'], ['A', '新增']]) {
+      const group = remaining.filter(file => file.type === type);
+      if (!group.length) continue;
+      const heading = document.createElement('p');
+      heading.className = 'cluster file-group';
+      heading.innerHTML = label + ' <span>' + group.length + '</span>';
+      list.append(heading);
+      for (const file of group) {
+        const row = document.createElement('div');
+        row.className = 'file-row';
+        row.classList.toggle('active', file === active);
+        row.innerHTML = '<input type="checkbox" class="select-box" aria-label="提交 ' + escapeHtml(file.folder + '/' + file.name) + '">'
+          + '<button type="button" class="file-button">' + icon('file') + '<span class="file-text">'
+          + '<span class="file-name ellipsis">' + escapeHtml(file.name) + '</span>'
+          + '<span class="file-path ellipsis">' + escapeHtml(file.folder) + '/</span></span>'
+          + '<span class="file-flag' + (type === 'A' ? ' new' : '') + '" title="' + label + '">' + type + '</span></button>';
+        const checkbox = row.querySelector('input');
+        const button = row.querySelector('button');
+        checkbox.checked = selected.has(file);
+        checkbox.addEventListener('change', () => {
+          if (checkbox.checked) selected.add(file);
+          else selected.delete(file);
+          sync();
+        });
+        button.setAttribute('aria-pressed', String(file === active));
+        button.addEventListener('click', () => {
+          list.querySelector('.active')?.classList.remove('active');
+          list.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+          active = file;
+          row.classList.add('active');
+          button.setAttribute('aria-pressed', 'true');
+          renderDiff();
+        });
+        list.append(row);
+      }
+    }
+  }
+
+  const tokens = /("[^"\n]*"|'[^'\n]*'|\b(?:async|await|const|constructor|export|if|import|from|new|private|readonly|return|throw|void)\b)/g;
+
+  function highlight(code) {
+    return code.split(tokens).map((part, index) => {
+      const text = escapeHtml(part);
+      if (index % 2 === 0) return text;
+      return '<span class="' + (/^["']/.test(part) ? 'string' : 'keyword') + '">' + text + '</span>';
+    }).join('');
+  }
+
+  const tone = { '+': 'added', '-': 'removed', ' ': '' };
+  const number = value => '<span class="number">' + value + '</span>';
+  const content = line => '<span class="sign">' + line.sign + '</span><span class="code">' + highlight(line.text) + '</span>';
+
+  function linesFor(hunk) {
+    let before = hunk.before;
+    let after = hunk.after;
+    return hunk.lines.map(line => {
+      const sign = line[0];
+      return { sign, text: line.slice(1), before: sign === '+' ? '' : before++, after: sign === '-' ? '' : after++ };
+    });
+  }
+
+  function unified(lines) {
+    return lines.map(line => '<div class="code-line ' + tone[line.sign] + '">'
+      + number(line.before) + number(line.after) + content(line) + '</div>').join('');
+  }
+
+  function split(lines) {
+    const cell = (line, side) => line
+      ? '<span class="cell ' + tone[line.sign] + '">' + number(line[side]) + content(line) + '</span>'
+      : '<span class="cell blank"></span>';
+    const row = (before, after) => '<div class="split-row">' + cell(before, 'before') + cell(after, 'after') + '</div>';
+    let html = '';
+    let deleted = [];
+    let added = [];
+    const flush = () => {
+      for (let index = 0; index < Math.max(deleted.length, added.length); index++) html += row(deleted[index], added[index]);
+      deleted = [];
+      added = [];
+    };
+    for (const line of lines) {
+      if (line.sign === '-') deleted.push(line);
+      else if (line.sign === '+') added.push(line);
+      else {
+        flush();
+        html += row(line, line);
+      }
+    }
+    flush();
+    return html;
+  }
+
+  function diffMarkup(file, useSplit) {
+    const header = useSplit ? '<div class="split-row"><span class="split-label">修改前</span><span class="split-label">修改后</span></div>' : '';
+    const hunks = file.hunks.map(hunk => {
+      const rows = linesFor(hunk);
+      const oldCount = rows.filter(line => line.before !== '').length;
+      const newCount = rows.filter(line => line.after !== '').length;
+      return '<div class="cluster hunk-head"><span>@@ -' + hunk.before + ',' + oldCount + ' +' + hunk.after + ',' + newCount + ' @@</span>'
+        + '<span>' + escapeHtml(hunk.context) + '</span></div>' + (useSplit ? split(rows) : unified(rows));
+    });
+    return '<div class="code-block">' + header + hunks.join('') + '</div>';
+  }
+
+  function renderDiff() {
+    get('diff-tools').hidden = !active;
+    get('unified').setAttribute('aria-pressed', String(!sideBySide));
+    get('side-by-side').setAttribute('aria-pressed', String(sideBySide));
+    if (!active) {
+      get('diff-title').textContent = '差异预览';
+      diff.innerHTML = emptyState('暂无差异');
+      return;
+    }
+    get('diff-title').innerHTML = escapeHtml(active.folder) + ' / <strong>' + escapeHtml(active.name) + '</strong>';
+    const lines = active.hunks.flatMap(hunk => hunk.lines);
+    const added = lines.filter(line => line.startsWith('+')).length;
+    const removed = lines.filter(line => line.startsWith('-')).length;
+    get('diff-stats').innerHTML = '<span class="plus">+' + added + '</span> <span class="minus">−' + removed + '</span>';
+    diff.innerHTML = diffMarkup(active, sideBySide);
+    diff.scrollLeft = 0;
+  }
+
+  function render() {
+    renderFiles();
+    renderDiff();
+    sync();
+  }
+
+  function simulatePush() {
+    const pending = commits.filter(commit => commit.pending);
+    pending.forEach(commit => { commit.pending = false; });
+    sync();
+    return '已模拟推送 ' + pending.length + ' 个提交至 ' + target;
+  }
+
+  function simulateCommit(pushAfter) {
+    if (!selected.size || !message.value.trim()) return;
+    const changedFiles = remaining.filter(file => selected.has(file));
+    commits.unshift({
+      hash: (0xf012ab0 + commits.length).toString(16),
+      parents: [commits[0].hash],
+      author: '你',
+      date: new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short', hour12: false }).format(new Date()),
+      message: message.value.trim(),
+      pending: true,
+      files: changedFiles
+    });
+    remaining = remaining.filter(file => !selected.has(file));
+    selected.clear();
+    if (!remaining.includes(active)) active = remaining[0];
+    message.value = '';
+    render();
+    const committed = '已模拟提交 ' + changedFiles.length + ' 个文件';
+    status.textContent = pushAfter ? committed + '，' + simulatePush() : committed;
+  }
+
+  all.addEventListener('change', () => {
+    selected = new Set(all.checked ? remaining : []);
+    renderFiles();
+    sync();
+  });
+  message.addEventListener('input', sync);
+  get('generate').addEventListener('click', () => {
+    const [first, ...rest] = remaining.filter(file => selected.has(file));
+    if (!first) return;
+    const title = 'feat(' + first.scope + '): ' + first.summary;
+    message.value = rest.length ? title + '\n\n' + rest.map(file => '- ' + file.summary).join('\n') : title;
+    status.textContent = '已根据 ' + selected.size + ' 个选中文件生成示例信息';
+    sync();
+    message.focus();
+  });
+  get('unified').addEventListener('click', () => { sideBySide = false; renderDiff(); });
+  get('side-by-side').addEventListener('click', () => { sideBySide = true; renderDiff(); });
+  get('commit').addEventListener('click', () => simulateCommit(false));
+  get('commit-push').addEventListener('click', () => simulateCommit(true));
+  get('push').addEventListener('click', () => { status.textContent = simulatePush(); });
+
+  const historyDialog = get('history-dialog');
+  const historyList = get('history-list');
+  const historyFiles = get('history-files');
+  const historyDiff = get('history-diff');
+
+  function selectHistoryRow(list, button) {
+    list.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-pressed', 'true');
+  }
+
+  // Draw each edge in the rows it crosses so it stays aligned when the list scrolls.
+  function historyGraph(entries) {
+    const rows = new Map(entries.map((commit, index) => [commit.hash, index]));
+    const pieces = entries.map(() => []);
+    const column = commit => commit.secondary ? 36 : 17;
+    const path = (color, coordinates) => '<path class="graph-path ' + color + '" d="' + coordinates + '"/>';
+    entries.forEach((commit, index) => {
+      const from = column(commit);
+      for (const parent of commit.parents) {
+        const parentRow = rows.get(parent);
+        if (parentRow === undefined || parentRow <= index) continue;
+        const to = column(entries[parentRow]);
+        const lane = Math.max(from, to);
+        const color = lane === 17 ? 'graph-primary' : 'graph-secondary';
+        const start = from === lane ? 'M' + from + ' 24V48' : 'M' + from + ' 24C' + from + ' 38 ' + lane + ' 34 ' + lane + ' 48';
+        const end = to === lane ? 'M' + lane + ' 0V24' : 'M' + lane + ' 0C' + lane + ' 14 ' + to + ' 10 ' + to + ' 24';
+        pieces[index].push(path(color, start));
+        for (let row = index + 1; row < parentRow; row++) pieces[row].push(path(color, 'M' + lane + ' 0V48'));
+        pieces[parentRow].push(path(color, end));
+      }
+    });
+    return entries.map((commit, index) => {
+      const color = commit.secondary ? 'graph-secondary' : 'graph-primary';
+      const x = column(commit);
+      const ring = index === 0 || commit.parents.length > 1;
+      const node = '<circle class="' + (ring ? 'graph-ring ' : 'graph-node ') + color + '" cx="' + x + '" cy="24" r="' + (ring ? 6 : 4.25) + '"/>';
+      const center = ring ? '<circle class="graph-node ' + color + '" cx="' + x + '" cy="24" r="3"/>' : '';
+      return '<svg class="history-graph" viewBox="0 0 52 48" aria-hidden="true">' + pieces[index].join('') + node + center + '</svg>';
+    });
+  }
+
+  function branchLabel(name, type = '') {
+    return '<span class="history-ref ' + type + '" title="' + escapeHtml(name) + '">' + icon('branch')
+      + '<span class="ellipsis">' + escapeHtml(name) + '</span></span>';
+  }
+
+  function showCommit(commit) {
+    const [subject, ...body] = commit.message.split('\n');
+    get('history-subject').textContent = subject;
+    get('history-hash').textContent = commit.hash;
+    get('history-author').textContent = commit.author;
+    get('history-date').textContent = commit.date;
+    get('history-status').textContent = commit.pending ? '待推送' : '已推送';
+    get('history-status').classList.toggle('history-pending', Boolean(commit.pending));
+    get('history-parents').hidden = commit.parents.length < 2;
+    get('history-parents').textContent = '合并的父提交 ' + commit.parents.join(' · ');
+    const description = body.join('\n').trim();
+    get('history-message').textContent = description;
+    get('history-message').hidden = !description;
+    get('history-files-title').textContent = '改动文件（' + commit.files.length + '）';
+    historyFiles.replaceChildren();
+    commit.files.forEach((file, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'history-file-button';
+      button.setAttribute('aria-pressed', String(index === 0));
+      button.innerHTML = icon('file') + '<span class="ellipsis">' + escapeHtml(file.folder + '/' + file.name) + '</span>';
+      button.addEventListener('click', () => {
+        selectHistoryRow(historyFiles, button);
+        historyDiff.innerHTML = diffMarkup(file, false);
+        historyDiff.scrollLeft = 0;
+      });
+      historyFiles.append(button);
+    });
+    historyDiff.innerHTML = diffMarkup(commit.files[0], false);
+    historyDiff.scrollLeft = 0;
+    get('history-detail').scrollTop = 0;
+  }
+
+  get('open-history').addEventListener('click', () => {
+    get('history-branch').textContent = branch;
+    historyList.replaceChildren();
+    const graph = historyGraph(commits);
+    const upstream = commits.find(commit => !commit.pending && !commit.secondary);
+    commits.forEach((commit, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'history-row';
+      button.setAttribute('aria-pressed', String(index === 0));
+      const subject = escapeHtml(commit.message.split('\n')[0]);
+      const refs = (index === 0 ? branchLabel(branch) : '') + (commit === upstream ? branchLabel(target, 'remote') : '')
+        + (commit.ref ? branchLabel(commit.ref, 'secondary') : '');
+      button.innerHTML = graph[index] + '<span class="history-row-main"><span class="cluster">'
+        + '<span class="history-subject ellipsis" title="' + subject + '">' + subject + '</span>'
+        + (refs ? '<span class="cluster history-refs">' + refs + '</span>' : '') + '</span>'
+        + '<span class="cluster history-meta"><code class="history-hash">' + escapeHtml(commit.hash) + '</code>'
+        + '<span>' + escapeHtml(commit.author) + '</span>' + (commit.pending ? '<span class="history-pending">待推送</span>' : '')
+        + '<span class="history-row-date">' + escapeHtml(commit.date) + '</span></span></span>';
+      button.addEventListener('click', () => {
+        selectHistoryRow(historyList, button);
+        showCommit(commit);
+      });
+      historyList.append(button);
+    });
+    showCommit(commits[0]);
+    historyDialog.showModal();
+    historyList.scrollTop = 0;
+  });
+
+  const settings = get('settings-dialog');
+  const settingsForm = get('settings-form');
+  const fields = [...settingsForm.querySelectorAll('input:not([disabled]), textarea')];
+  let settingsValues = fields.map(field => field.value);
+  get('settings').addEventListener('click', () => {
+    fields.forEach((field, index) => { field.value = settingsValues[index]; });
+    settings.showModal();
+  });
+  settingsForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const field = get('api-model');
+    field.value = field.value.trim();
+    if (!field.reportValidity()) return;
+    get('model-label').textContent = field.value;
+    settingsValues = fields.map(input => input.value);
+    settings.close();
+    status.textContent = '已应用 AI 示例设置';
+  });
+
+  const repoMenu = get('repo-menu');
+  const repoDialog = get('repo-dialog');
+  const folder = get('folder-path');
+  function showRepository(path) {
+    repoMenu.open = false;
+    if (get('repo-path').textContent === path) return;
+    get('repo-path').textContent = path;
+    get('repo-name').textContent = path.split(/[\\/]/).filter(Boolean).pop() || path;
+    remaining = [...files];
+    selected = new Set([files[0], files[1], files[4]]);
+    active = files[0];
+    commits = sampleHistory.map(commit => ({ ...commit }));
+    message.value = '';
+    status.textContent = '目标远程 ' + target;
+    render();
+  }
+  get('recent').addEventListener('click', () => showRepository(samplePath));
+  get('open-repo').addEventListener('click', () => {
+    repoMenu.open = false;
+    folder.value = get('repo-path').textContent;
+    repoDialog.showModal();
+  });
+  get('repo-form').addEventListener('submit', event => {
+    event.preventDefault();
+    folder.value = folder.value.trim();
+    if (!folder.reportValidity()) return;
+    showRepository(folder.value);
+    repoDialog.close();
+  });
+  document.querySelectorAll('[data-close]').forEach(button => {
+    button.addEventListener('click', () => get(button.dataset.close).close());
+  });
+  document.addEventListener('click', event => {
+    if (!repoMenu.contains(event.target)) repoMenu.open = false;
+  });
+  repoMenu.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && repoMenu.open) {
+      repoMenu.open = false;
+      repoMenu.querySelector('summary').focus();
+    }
+  });
+  render();
+</script>
+</body>
+</html>
