@@ -32,8 +32,7 @@
   .topbar { min-height: 64px; padding: 8px 0; position: relative; z-index: 1; }
   .topbar > .cluster { gap: 14px; }
   .brand { font-size: 16px; font-weight: 750; letter-spacing: -.03em; white-space: nowrap; }
-  .brand-mark { width: 35px; height: 35px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #7264eb, #7e22ce); border-radius: 11px; box-shadow: 0 2px 5px #6d28d92b; }
-  .brand-mark .icon { width: 20px; height: 20px; }
+  .brand-mark { width: 35px; height: 35px; flex: 0 0 auto; }
   .divider { height: 24px; width: 1px; background: var(--line); }
   .branch { max-width: 220px; background: var(--field); padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; color: #475569; font: 12px var(--mono); gap: 6px; }
   .branch .icon, .ahead .icon { width: 14px; height: 14px; }
