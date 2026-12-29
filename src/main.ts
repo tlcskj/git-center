@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
+import { setupAppearance } from './appearance';
 import { defaultGroup, excludedGroup, readChangeGroups, saveChangeGroups, type ChangeGroups } from './change-groups';
 import { emptyState, escapeHtml, icon, renderPatch, syncSplitScroll, type FileChange } from './diff';
 import { drawGraph, type Commit } from './graph';
@@ -49,6 +50,8 @@ setupPaneDivider(get('commit-sidebar'), get('sidebar-divider'), {
 });
 const allFiles = input('all-files');
 const menu = get<HTMLDetailsElement>('repo-menu');
+const appearance = get<HTMLDetailsElement>('appearance');
+setupAppearance(appearance);
 const selected = new Set<string>();
 let changeGroups: ChangeGroups = { names: [], assignments: new Map() };
 const groupVisibility = new Map<string, boolean>();
@@ -1234,14 +1237,16 @@ document.querySelectorAll<HTMLElement>('[data-icon]').forEach(node => { node.inn
 document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(control => {
   control.addEventListener('click', () => dialog(control.dataset.close!).close());
 });
-document.addEventListener('click', event => {
-  if (!menu.contains(event.target as Node)) menu.open = false;
-});
-menu.addEventListener('keydown', event => {
-  if (event.key !== 'Escape') return;
-  menu.open = false;
-  menu.querySelector('summary')?.focus();
-});
+for (const dropdown of [menu, appearance]) {
+  document.addEventListener('click', event => {
+    if (!dropdown.contains(event.target as Node)) dropdown.open = false;
+  });
+  dropdown.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    dropdown.open = false;
+    dropdown.querySelector('summary')?.focus();
+  });
+}
 sync();
 renderFiles();
 void loadDiff();

@@ -9,7 +9,7 @@ export interface Commit {
   undoCount: number | null;
 }
 
-const colors = ['#7c3aed', '#2563a9', '#0f766e', '#b45309', '#be185d', '#475569'];
+const colors = ['var(--accent)', 'var(--tag)', 'var(--positive)', 'var(--modified)', 'var(--negative)', 'var(--muted)'];
 
 export function drawGraph(history: Commit[]): string[] {
   const lanes: (string | null)[] = [];
