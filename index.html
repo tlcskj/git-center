@@ -242,18 +242,29 @@
     </div>
     <div class="pane-divider history-divider" id="history-divider" role="separator" tabindex="0" aria-label="提交历史列表宽度" aria-orientation="vertical" aria-controls="history-list" aria-valuemin="20" aria-valuemax="80" aria-valuenow="57" title="拖动调整宽度，双击恢复默认"></div>
     <section class="history-detail" id="history-detail" aria-label="提交详情">
-      <div class="history-summary">
-        <h3 id="history-subject"></h3>
-        <div class="cluster wrap history-meta"><code class="history-hash" id="history-hash"></code><span id="history-author"></span><span id="history-date"></span><span id="history-status"></span></div>
-        <p class="history-meta" id="history-parents" hidden></p>
-        <p class="history-message" id="history-message"></p>
-        <button type="button" class="button" id="undo-commit" hidden>撤销提交</button>
+      <div class="history-info" id="history-info">
+        <details class="history-summary" id="history-summary" open>
+          <summary class="cluster"><span data-icon="chevron"></span><span id="history-subject" class="ellipsis"></span></summary>
+          <div class="cluster wrap history-meta"><code class="history-hash" id="history-hash"></code><span id="history-author"></span><span id="history-date"></span><span id="history-status"></span></div>
+          <p class="history-meta" id="history-parents" hidden></p>
+          <p class="history-message" id="history-message"></p>
+          <button type="button" class="button" id="undo-commit" hidden>撤销提交</button>
+        </details>
+        <div class="history-files">
+          <h3 id="history-files-title">改动文件</h3>
+          <div id="history-files" role="group" aria-labelledby="history-files-title"></div>
+        </div>
       </div>
-      <div class="history-files">
-        <h3 id="history-files-title">改动文件</h3>
-        <div id="history-files" role="group" aria-labelledby="history-files-title"></div>
+      <div class="pane-divider sidebar-divider" id="history-preview-divider" role="separator" tabindex="0" aria-label="提交信息与改动文件区域高度" aria-orientation="horizontal" aria-controls="history-info history-diff" title="上下拖动调整预览高度，双击恢复默认"></div>
+      <div class="bar history-diff-tools" id="history-diff-tools" hidden>
+        <span class="diff-title ellipsis" id="history-diff-title"></span>
+        <span id="history-diff-stats"></span>
+        <div class="toggle" role="group" aria-label="历史差异显示方式">
+          <button type="button" id="history-unified" aria-pressed="true">统一</button>
+          <button type="button" id="history-side-by-side" aria-pressed="false">并排</button>
+        </div>
       </div>
-      <div class="history-diff" id="history-diff" tabindex="0" aria-label="提交中的文件差异"></div>
+      <div class="diff-body history-diff" id="history-diff" tabindex="0" aria-label="提交中的文件差异"></div>
     </section>
   </div>
 </dialog>

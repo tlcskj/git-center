@@ -1,7 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import { defaultGroup, excludedGroup, readChangeGroups, saveChangeGroups, type ChangeGroups } from './change-groups';
-import { emptyState, escapeHtml, icon, renderPatch, type FileChange } from './diff';
+import { emptyState, escapeHtml, icon, renderPatch, syncSplitScroll, type FileChange } from './diff';
 import { drawGraph, type Commit } from './graph';
 import { setupPaneDivider } from './pane-divider';
 import { setupRepositoryDialogs } from './repository-dialogs';
@@ -56,10 +56,8 @@ const fileChecks = new Map<string, HTMLInputElement>();
 const groupChecks: { checkbox: HTMLInputElement; paths: string[] }[] = [];
 let repo: Repository | null = null;
 let active: string | null = null;
-let patch = '';
 let diffRevision = 0;
 let busy = false;
-let sideBySide = false;
 let history: Commit[] = [];
 let currentCommit: Commit | null = null;
 let historyRevision = 0;
@@ -505,19 +503,53 @@ button('delete-file-group').addEventListener('click', () => {
   applyFileGroups(next, moved);
 });
 
-function renderDiff() {
-  const view = renderPatch(patch, sideBySide);
-  diff.innerHTML = view.html;
-  get('diff-stats').innerHTML = '<span class="plus">+' + view.added + '</span> <span class="minus">−' + view.removed + '</span>';
-  diff.scrollLeft = 0;
+function setupDiffPreview(container: HTMLElement, prefix = '') {
+  const tools = get(prefix + 'diff-tools');
+  const stats = get(prefix + 'diff-stats');
+  const unified = button(prefix + 'unified');
+  const split = button(prefix + 'side-by-side');
+  let patch = '';
+  let sideBySide = false;
+
+  function render() {
+    const view = renderPatch(patch, sideBySide);
+    container.innerHTML = view.html;
+    if (sideBySide) syncSplitScroll(container);
+    stats.innerHTML = '<span class="plus">+' + view.added + '</span> <span class="minus">−' + view.removed + '</span>';
+    container.scrollLeft = 0;
+  }
+
+  function setMode(value: boolean) {
+    if (sideBySide === value) return;
+    sideBySide = value;
+    unified.setAttribute('aria-pressed', String(!sideBySide));
+    split.setAttribute('aria-pressed', String(sideBySide));
+    render();
+  }
+  unified.addEventListener('click', () => setMode(false));
+  split.addEventListener('click', () => setMode(true));
+
+  return {
+    clear() {
+      patch = '';
+      tools.hidden = true;
+      container.replaceChildren();
+    },
+    show(result: string) {
+      patch = result;
+      tools.hidden = false;
+      render();
+    }
+  };
 }
+
+const workPreview = setupDiffPreview(diff);
 
 async function loadDiff() {
   const revision = ++diffRevision;
-  patch = '';
+  workPreview.clear();
   get('diff-title').textContent = active ?? '差异预览';
   get('diff-title').title = active ?? '';
-  get('diff-tools').hidden = true;
   if (!repo || !active) {
     diff.innerHTML = emptyState('暂无差异');
     return;
@@ -530,9 +562,7 @@ async function loadDiff() {
   try {
     const result = await invoke<string>('working_diff', { path: repo.path, file: active });
     if (revision !== diffRevision) return;
-    patch = result;
-    get('diff-tools').hidden = false;
-    renderDiff();
+    workPreview.show(result);
   } catch (error) {
     if (revision === diffRevision) diff.innerHTML = emptyState(String(error));
   }
@@ -668,6 +698,7 @@ async function commit(pushAfter: boolean) {
 const historyList = get('history-list');
 const historyFiles = get('history-files');
 const historyDiff = get('history-diff');
+const historyPreview = setupDiffPreview(historyDiff, 'history-');
 const historyDetail = get('history-detail');
 const historyDialog = dialog('history-dialog');
 const historyFullscreen = button('history-fullscreen');
@@ -678,6 +709,9 @@ const undoCommitCancel = button('cancel-undo-commit');
 const undoCommitError = get('undo-commit-error');
 setupPaneDivider(get('history-layout'), get('history-divider'), {
   storageKey: 'history-list-width-percent', minPercent: 20, maxPercent: 80
+});
+setupPaneDivider(historyDetail, get('history-preview-divider'), {
+  axis: 'y', storageKey: 'history-info-height-percent', minPercent: 0, maxPercent: 100
 });
 
 function setHistoryFullscreen(fullscreen: boolean) {
@@ -735,12 +769,15 @@ function renderHistory() {
 
 async function showHistoryDiff(commit: Commit, file: string) {
   const revision = ++historyDiffRevision;
+  historyPreview.clear();
   historyDiff.innerHTML = emptyState('正在读取差异…');
   try {
     const result = await invoke<string>('history_diff', { path: repo!.path, hash: commit.hash, file });
     if (revision !== historyDiffRevision) return;
-    historyDiff.innerHTML = renderPatch(result, false).html;
-    historyDiff.scrollLeft = 0;
+    const title = get('history-diff-title');
+    title.textContent = file;
+    title.title = file;
+    historyPreview.show(result);
   } catch (error) {
     if (revision === historyDiffRevision) historyDiff.innerHTML = emptyState(String(error));
   }
@@ -752,7 +789,9 @@ async function showCommit(commit: Commit) {
   historyDiffRevision++;
   const [subject, ...body] = commit.message.split('\n');
   historyDetail.hidden = false;
-  get('history-subject').textContent = subject || '无提交信息';
+  const title = get('history-subject');
+  title.textContent = subject || '无提交信息';
+  title.title = title.textContent;
   const hash = get('history-hash');
   hash.textContent = commit.hash.slice(0, 8);
   hash.title = commit.hash;
@@ -770,8 +809,9 @@ async function showCommit(commit: Commit) {
   get('history-message').hidden = !description;
   get('history-files-title').textContent = '正在读取改动文件…';
   historyFiles.replaceChildren();
-  historyDiff.replaceChildren();
-  historyDetail.scrollTop = 0;
+  historyPreview.clear();
+  get('history-summary').scrollTop = 0;
+  historyFiles.scrollTop = 0;
   try {
     const files = await invoke<FileChange[]>('history_files', { path: repo!.path, hash: commit.hash });
     if (revision !== historyRevision) return;
@@ -1183,18 +1223,11 @@ button('open-history').addEventListener('click', () => void loadHistory(true));
 button('more-history').addEventListener('click', () => void loadHistory(false));
 historyDialog.addEventListener('close', () => {
   setHistoryFullscreen(false);
+  historyPreview.clear();
   historyRevision++;
   historyDiffRevision++;
   historyLoadRevision++;
 });
-for (const [id, split] of [['unified', false], ['side-by-side', true]] as const) {
-  button(id).addEventListener('click', () => {
-    sideBySide = split;
-    button('unified').setAttribute('aria-pressed', String(!split));
-    button('side-by-side').setAttribute('aria-pressed', String(split));
-    renderDiff();
-  });
-}
 allFiles.addEventListener('change', () => changeSelection(defaultFilePaths(), allFiles.checked));
 message.addEventListener('input', sync);
 document.querySelectorAll<HTMLElement>('[data-icon]').forEach(node => { node.innerHTML = icon(node.dataset.icon!); });

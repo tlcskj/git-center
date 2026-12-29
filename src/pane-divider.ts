@@ -71,6 +71,7 @@ export function setupPaneDivider(layout: HTMLElement, divider: HTMLElement, opti
   const observer = new ResizeObserver(updateAria);
   observer.observe(layout);
   observer.observe(divider);
+  if (divider.previousElementSibling) observer.observe(divider.previousElementSibling);
 
   divider.addEventListener('pointerdown', event => {
     if (event.button !== 0 || drag) return;

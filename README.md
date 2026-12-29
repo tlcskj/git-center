@@ -4,9 +4,9 @@ Git Center 是一个轻量的 Windows 本地 Git 客户端，面向习惯在 Int
 
 ## 安装与开始使用
 
-当前版本为 **0.1.0**。运行应用需要 PATH 中的 Git for Windows 和 Microsoft Edge WebView2 Runtime。源码可构建 Windows x64 安装包和直接运行版。
+当前版本为 **1.0.1**。运行应用需要 PATH 中的 Git for Windows 和 Microsoft Edge WebView2 Runtime。源码可构建 Windows x64 安装包和直接运行版。
 
-- **安装包** 运行 `Git Center_0.1.0_x64-setup.exe`，按向导安装。
+- **安装包** 运行 `Git Center_1.0.1_x64-setup.exe`，按向导安装。
 - **直接运行版** 在资源管理器中双击 `git-center.exe`。
 
 可按下文的[从源码运行](#从源码运行)启动开发版或生成这两种文件。想先看界面，可以下载原型文件，用浏览器打开。[界面原型](git-center-ui.html)
@@ -30,7 +30,7 @@ Git Center 是一个轻量的 Windows 本地 Git 客户端，面向习惯在 Int
 
 ## 提交历史与撤销
 
-打开「提交历史」可查看分叉、合并、本地和远程分支引用，以及每条提交的作者、时间、完整信息和文件差异。合并提交的文件差异以第一个父提交为基准。可以拖动列表与详情之间的分隔线，也可以全屏查看。
+打开「提交历史」可查看分叉、合并、本地和远程分支引用，以及每条提交的作者、时间、完整信息和文件差异。历史文件预览支持「统一」和「并排」两种模式。并排时，两侧代码会同步横向和纵向滚动。合并提交的文件差异以第一个父提交为基准。点击提交标题可折叠或展开说明。改动文件较多时，列表可独立滚动。拖动文件列表下方的分隔线可调整预览高度，双击恢复默认比例。也可以左右调整提交列表宽度或全屏查看。
 
 撤销适用于当前分支主线上尚未出现在本地已知远程引用中的提交。在较早的提交上选择「撤销到此提交」时，选中的提交和它之后的提交会一起撤销。该操作移动当前本地分支，保留工作区文件和暂存区内容。
 
@@ -65,7 +65,7 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml
 | 文件 | 路径 |
 | --- | --- |
 | 直接运行版 | `src-tauri/target/release/git-center.exe` |
-| x64 安装包 | `src-tauri/target/release/bundle/nsis/Git Center_0.1.0_x64-setup.exe` |
+| x64 安装包 | `src-tauri/target/release/bundle/nsis/Git Center_1.0.1_x64-setup.exe` |
 
 如果构建时指定了 `CARGO_TARGET_DIR`，则从该目录查找 `release/`。本项目最近一次本地打包使用了 `src-tauri/target/ai-settings/`，因此现有 EXE 位于 `src-tauri/target/ai-settings/release/`，安装包位于其 `bundle/nsis/` 子目录。
 

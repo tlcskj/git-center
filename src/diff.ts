@@ -41,34 +41,72 @@ function content(line: Line): string {
   return '<span class="sign">' + line.sign + '</span><span class="code">' + escapeHtml(line.text) + '</span>';
 }
 
-function split(lines: Line[]): string {
-  let html = '';
-  let deleted: Line[] = [];
-  let added: Line[] = [];
-  const row = (before?: Line, after?: Line) => '<div class="split-row">'
-    + (before ? cell(before, 'before') : '<span class="cell blank"></span>')
-    + (after ? cell(after, 'after') : '<span class="cell blank"></span>') + '</div>';
+interface Hunk {
+  header: string;
+  lines: Line[];
+}
+
+function hunkHeader(header: string) {
+  return '<div class="cluster hunk-head"><span>' + escapeHtml(header) + '</span></div>';
+}
+
+function split(hunks: Hunk[]): string {
+  let left = '';
+  let right = '';
+  const blank = '<span class="cell blank"></span>';
+  const deleted: Line[] = [];
+  const added: Line[] = [];
   const flush = () => {
     for (let index = 0; index < Math.max(deleted.length, added.length); index++) {
-      html += row(deleted[index], added[index]);
+      left += deleted[index] ? cell(deleted[index], 'before') : blank;
+      right += added[index] ? cell(added[index], 'after') : blank;
     }
-    deleted = [];
-    added = [];
+    deleted.length = 0;
+    added.length = 0;
   };
-  for (const line of lines) {
-    if (line.sign === '-') deleted.push(line);
-    else if (line.sign === '+') added.push(line);
-    else {
-      flush();
-      html += row(line, line);
+  for (const hunk of hunks) {
+    const header = hunkHeader(hunk.header);
+    left += header;
+    right += header;
+    for (const line of hunk.lines) {
+      if (line.sign === '-') deleted.push(line);
+      else if (line.sign === '+') added.push(line);
+      else {
+        flush();
+        left += cell(line, 'before');
+        right += cell(line, 'after');
+      }
     }
+    flush();
   }
-  flush();
-  return html;
+  const pane = (label: string, rows: string) => '<div class="split-pane">'
+    + '<div class="split-label">' + label + '</div>'
+    + '<div class="split-scroll" tabindex="0" aria-label="' + label + '代码">'
+    + '<div class="code-block">' + rows + '</div></div></div>';
+  return '<div class="split-diff">' + pane('修改前', left) + pane('修改后', right) + '</div>';
+}
+
+export function syncSplitScroll(container: HTMLElement) {
+  const [left, right] = container.querySelectorAll<HTMLElement>('.split-scroll');
+  if (!left || !right) return;
+
+  // Give both panes the same column range even for a one-sided addition or deletion.
+  const blocks = container.querySelectorAll<HTMLElement>('.code-block');
+  const width = Math.max(blocks[0].scrollWidth, blocks[1].scrollWidth);
+  for (const block of blocks) block.style.minWidth = 'max(100%, ' + width + 'px)';
+
+  function follow(source: HTMLElement, target: HTMLElement) {
+    source.addEventListener('scroll', () => {
+      if (target.scrollLeft !== source.scrollLeft) target.scrollLeft = source.scrollLeft;
+      if (target.scrollTop !== source.scrollTop) target.scrollTop = source.scrollTop;
+    });
+  }
+  follow(left, right);
+  follow(right, left);
 }
 
 export function renderPatch(patch: string, sideBySide: boolean) {
-  const hunks: { header: string; lines: Line[] }[] = [];
+  const hunks: Hunk[] = [];
   let before = 0;
   let after = 0;
   let added = 0;
@@ -97,9 +135,9 @@ export function renderPatch(patch: string, sideBySide: boolean) {
       ? '<pre class="patch-metadata">' + escapeHtml(patch.trimEnd()) + '</pre>' : emptyState('没有可预览的差异');
     return { html, added, removed };
   }
-  const labels = sideBySide ? '<div class="split-row"><span class="split-label">修改前</span><span class="split-label">修改后</span></div>' : '';
-  const markup = hunks.map(hunk => '<div class="cluster hunk-head"><span>' + escapeHtml(hunk.header) + '</span></div>'
-    + (sideBySide ? split(hunk.lines) : hunk.lines.map(line => '<div class="code-line ' + color(line) + '">'
-      + number(line.before) + number(line.after) + content(line) + '</div>').join(''))).join('');
-  return { html: '<div class="code-block">' + labels + markup + '</div>', added, removed };
+  if (sideBySide) return { html: split(hunks), added, removed };
+  const markup = hunks.map(hunk => hunkHeader(hunk.header)
+    + hunk.lines.map(line => '<div class="code-line ' + color(line) + '">'
+      + number(line.before) + number(line.after) + content(line) + '</div>').join('')).join('');
+  return { html: '<div class="code-block">' + markup + '</div>', added, removed };
 }
