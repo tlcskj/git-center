@@ -1,8 +1,9 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
+import { defaultGroup, excludedGroup, readChangeGroups, saveChangeGroups, type ChangeGroups } from './change-groups';
 import { emptyState, escapeHtml, icon, renderPatch, type FileChange } from './diff';
 import { drawGraph, type Commit } from './graph';
-import { setupHistoryDivider } from './history-divider';
+import { setupPaneDivider } from './pane-divider';
 import { setupRepositoryDialogs } from './repository-dialogs';
 
 interface Repository {
@@ -38,10 +39,21 @@ const input = (id: string) => get<HTMLInputElement>(id);
 const dialog = (id: string) => get<HTMLDialogElement>(id);
 const message = get<HTMLTextAreaElement>('message');
 const fileList = get('file-list');
+const fileHeader = get('workspace-files').querySelector<HTMLElement>('.panel-head')!;
 const diff = get('diff-body');
+setupPaneDivider(get('workspace'), get('workspace-divider'), {
+  storageKey: 'workspace-sidebar-width-percent', minPercent: 0, maxPercent: 65, minPixels: 230
+});
+setupPaneDivider(get('commit-sidebar'), get('sidebar-divider'), {
+  axis: 'y', storageKey: 'workspace-files-height-percent', minPercent: 0, maxPercent: 100
+});
 const allFiles = input('all-files');
 const menu = get<HTMLDetailsElement>('repo-menu');
 const selected = new Set<string>();
+let changeGroups: ChangeGroups = { names: [], assignments: new Map() };
+const groupVisibility = new Map<string, boolean>();
+const fileChecks = new Map<string, HTMLInputElement>();
+const groupChecks: { checkbox: HTMLInputElement; paths: string[] }[] = [];
 let repo: Repository | null = null;
 let active: string | null = null;
 let patch = '';
@@ -90,13 +102,19 @@ function sync() {
   const conflicts = files.filter(file => file.conflicted).length;
   const merging = repo?.operation === 'merge';
   const selecting = !busy && !repo?.operation && !conflicts;
-  allFiles.checked = count > 0 && count === files.length;
-  allFiles.indeterminate = count > 0 && count < files.length;
-  allFiles.disabled = !selecting || files.length === 0;
+  syncFileCheck(allFiles, defaultFilePaths(), selecting);
+  for (const { checkbox, paths } of groupChecks) syncFileCheck(checkbox, paths, selecting);
+  for (const [path, checkbox] of fileChecks) {
+    checkbox.checked = selected.has(path);
+    checkbox.disabled = !selecting;
+  }
+  button('new-file-group').disabled = !repo || !selecting;
+  button('move-selected').hidden = !repo || !!repo.operation || conflicts > 0;
+  button('move-selected').disabled = !selecting || !count;
   get('file-count').textContent = String(files.length);
   get('selection').textContent = merging ? '提交暂存区中的合并结果' : '已选 ' + count + ' 个文件';
   get('message-count').textContent = Array.from(message.value).length + ' 字';
-  get('message-hint').textContent = merging ? '合并提交包括当前暂存区中的所有改动' : 'AI 根据本次勾选的文件生成提交信息';
+  get('message-hint').textContent = merging ? '合并提交包含整个暂存区，分组排除仅用于普通提交' : 'AI 根据本次勾选的文件生成提交信息';
   const notice = get('operation-notice');
   notice.hidden = !conflicts && !repo?.operation;
   notice.textContent = conflicts ? '有 ' + conflicts + ' 个冲突文件。点击左侧文件打开冲突编辑器。' : merging
@@ -117,9 +135,30 @@ function sync() {
   button('commit-push').disabled = button('commit').disabled || !repo?.target;
   button('generate').disabled = !selecting || !count;
   button('open-repo').disabled = busy || !isTauri();
+  button('open-clone').disabled = busy || !isTauri();
   button('settings').disabled = busy || !isTauri();
-  fileList.querySelectorAll('input').forEach(control => { control.disabled = !selecting; });
+  for (const control of fileButtons.values()) control.draggable = selecting;
+  fileList.querySelectorAll<HTMLButtonElement>('.file-list-action').forEach(control => { control.disabled = !selecting; });
   fileList.querySelectorAll<HTMLButtonElement>('.conflict-file-button').forEach(control => { control.disabled = busy; });
+}
+
+function defaultFilePaths() {
+  return (repo?.files ?? []).filter(file => !file.conflicted && !changeGroups.assignments.has(file.path)).map(file => file.path);
+}
+
+function syncFileCheck(checkbox: HTMLInputElement, paths: string[], enabled: boolean) {
+  const checked = paths.filter(path => selected.has(path)).length;
+  checkbox.checked = paths.length > 0 && checked === paths.length;
+  checkbox.indeterminate = checked > 0 && checked < paths.length;
+  checkbox.disabled = !enabled || paths.length === 0;
+}
+
+function changeSelection(paths: string[], checked: boolean) {
+  for (const path of paths) {
+    if (checked) selected.add(path);
+    else selected.delete(path);
+  }
+  sync();
 }
 
 function selectRow(list: HTMLElement, control: HTMLButtonElement) {
@@ -137,55 +176,334 @@ function fileKind(file: FileChange) {
   return 'M';
 }
 
-function renderFiles() {
-  fileList.replaceChildren();
-  const files = repo?.files ?? [];
-  if (!files.length) {
-    fileList.innerHTML = emptyState(repo ? '没有待提交的改动' : '暂无仓库');
+const statusLabels = { U: '冲突', M: '已修改', A: '新增', D: '已删除' };
+
+const fileButtons = new Map<string, HTMLButtonElement>();
+let draggedPaths: string[] = [];
+
+function groupNames() {
+  return [defaultGroup, ...changeGroups.names, excludedGroup];
+}
+
+function fileGroup(path: string) {
+  return changeGroups.assignments.get(path) ?? defaultGroup;
+}
+
+const moveDialog = dialog('move-dialog');
+const moveError = get('move-error');
+
+function showMoveDialog(paths: string[]) {
+  if (!paths.length || button('new-file-group').disabled) return;
+  get('move-summary').textContent = paths.length === 1 ? paths[0] : '已选 ' + paths.length + ' 个文件';
+  moveError.hidden = true;
+  const targets = get('move-targets');
+  targets.replaceChildren();
+  const sources = new Set(paths.map(fileGroup));
+  for (const name of [excludedGroup, defaultGroup, ...changeGroups.names]) {
+    if (sources.size === 1 && sources.has(name)) continue;
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.textContent = name === defaultGroup ? '移回变更文件（按 Git 状态归类）' : name;
+    option.addEventListener('click', () => moveFiles(paths, name));
+    targets.append(option);
+  }
+  moveDialog.showModal();
+  targets.scrollTop = 0;
+  targets.querySelector('button')?.focus();
+}
+
+button('move-selected').addEventListener('click', () => showMoveDialog([...selected]));
+
+function moveFiles(paths: string[], target: string) {
+  if (button('new-file-group').disabled) return;
+  const moved = paths.filter(path => fileGroup(path) !== target);
+  if (!moved.length) return;
+  const assignments = new Map(changeGroups.assignments);
+  for (const path of moved) {
+    if (target === defaultGroup) assignments.delete(path);
+    else assignments.set(path, target);
+  }
+  if (!applyFileGroups({ names: changeGroups.names, assignments }, moved, target)) return;
+  if (moveDialog.open) {
+    moveDialog.close();
+    const destination = target === defaultGroup ? '变更文件' : target;
+    notify('已将 ' + moved.length + ' 个文件移到「' + destination + '」');
     return;
   }
-  for (const [kind, label] of [['U', '冲突'], ['M', '已修改'], ['A', '新增'], ['D', '已删除']]) {
-    const group = files.filter(file => fileKind(file) === kind);
-    if (!group.length) continue;
-    const heading = document.createElement('p');
-    heading.className = 'cluster file-group';
-    heading.textContent = label + ' ' + group.length;
-    fileList.append(heading);
-    for (const file of group) {
-      const slash = file.path.lastIndexOf('/');
-      const name = file.path.slice(slash + 1);
-      const folder = slash !== -1 ? file.path.slice(0, slash + 1) : '仓库根目录';
-      const row = document.createElement('div');
-      row.className = 'file-row';
-      row.classList.toggle('active', file.path === active);
-      row.innerHTML = (file.conflicted ? '<span class="conflict-file-indicator" aria-hidden="true">!</span>'
-        : '<input type="checkbox" class="select-box" aria-label="提交 ' + escapeHtml(file.path) + '">')
-        + '<button type="button" class="file-button">' + icon('file') + '<span class="file-text">'
-        + '<span class="file-name ellipsis">' + escapeHtml(name) + '</span><span class="file-path ellipsis">' + escapeHtml(folder) + '</span></span>'
-        + '<span class="file-flag ' + (kind === 'A' ? 'new' : kind === 'D' || kind === 'U' ? 'deleted' : '') + '" title="' + label + '">' + kind + '</span></button>';
-      const checkbox = row.querySelector('input');
-      if (checkbox) {
-        checkbox.checked = selected.has(file.path);
-        checkbox.addEventListener('change', () => {
-          if (checkbox.checked) selected.add(file.path);
-          else selected.delete(file.path);
-          sync();
-        });
-      }
-      const control = row.querySelector('button')!;
-      control.title = file.path;
-      control.classList.toggle('conflict-file-button', file.conflicted);
-      control.setAttribute('aria-pressed', String(file.path === active));
-      control.addEventListener('click', () => {
-        active = file.path;
-        selectRow(fileList, control);
-        void loadDiff();
-        if (file.conflicted && !busy) void openConflict(file.path);
-      });
-      fileList.append(row);
-    }
-  }
+  const control = fileButtons.get(moved[0]);
+  control?.focus({ preventScroll: true });
+  control?.scrollIntoView({ block: 'nearest' });
 }
+
+function endFileDrag() {
+  draggedPaths = [];
+  fileHeader.classList.remove('return-available', 'drop-target');
+  fileList.querySelector('.drop-target')?.classList.remove('drop-target');
+  fileList.querySelectorAll('.dragging').forEach(row => row.classList.remove('dragging'));
+}
+
+function setupGroupDrop(section: HTMLElement, name: string) {
+  function highlightTarget(event: DragEvent) {
+    if (!draggedPaths.length || button('new-file-group').disabled || !event.dataTransfer) return;
+    event.preventDefault();
+    const allowed = draggedPaths.some(path => fileGroup(path) !== name);
+    event.dataTransfer.dropEffect = allowed ? 'move' : 'none';
+    section.classList.toggle('drop-target', allowed);
+  }
+  section.addEventListener('dragenter', highlightTarget);
+  section.addEventListener('dragover', highlightTarget);
+  section.addEventListener('dragleave', event => {
+    if (!section.contains(event.relatedTarget as Node | null)) section.classList.remove('drop-target');
+  });
+  section.addEventListener('drop', event => {
+    if (!draggedPaths.length) return;
+    event.preventDefault();
+    const paths = draggedPaths;
+    endFileDrag();
+    moveFiles(paths, name);
+  });
+}
+
+setupGroupDrop(fileHeader, defaultGroup);
+
+function renderFileGroup(name: string, files: FileChange[], target = name) {
+  const section = document.createElement('div');
+  const key = (target === defaultGroup ? 'status:' : 'group:') + name;
+  section.className = 'file-section';
+  setupGroupDrop(section, target);
+  const excluded = target === excludedGroup;
+  const heading = document.createElement('div');
+  heading.className = 'cluster file-group';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'cluster file-group-toggle';
+  toggle.innerHTML = icon('chevron') + '<span class="ellipsis"></span><small></small>';
+  toggle.querySelector('span')!.textContent = name;
+  toggle.querySelector('small')!.textContent = files.length + ' 个文件';
+  toggle.title = name;
+  const body = document.createElement('div');
+  body.className = 'file-group-items';
+  body.id = 'file-group-items-' + fileList.childElementCount;
+  toggle.setAttribute('aria-controls', body.id);
+  function setExpanded(expanded: boolean) {
+    body.hidden = !expanded;
+    toggle.setAttribute('aria-expanded', String(expanded));
+    groupVisibility.set(key, expanded);
+  }
+  setExpanded(groupVisibility.get(key) ?? !excluded);
+  toggle.addEventListener('click', () => setExpanded(body.hidden));
+  heading.append(toggle);
+  const paths = files.filter(file => !file.conflicted).map(file => file.path);
+  if (!excluded) {
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.className = 'select-box';
+    checkbox.setAttribute('aria-label', '勾选 ' + name + ' 分组');
+    checkbox.addEventListener('change', () => changeSelection(paths, checkbox.checked));
+    groupChecks.push({ checkbox, paths });
+    heading.prepend(checkbox);
+  }
+  if (target !== defaultGroup && !excluded) {
+    heading.append(fileAction('管理分组 ' + name, () => showFileGroupDialog({ type: 'edit', name })));
+  }
+  section.append(heading, body);
+  fileList.append(section);
+  if (!files.length) {
+    const hint = document.createElement('p');
+    hint.className = 'file-group-empty';
+    hint.textContent = repo?.files.length ? '拖动文件到这里' : '暂无文件';
+    body.append(hint);
+  }
+  for (const file of files) body.append(renderFileRow(file, excluded));
+}
+
+function fileAction(label: string, action: () => void) {
+  const control = document.createElement('button');
+  control.type = 'button';
+  control.className = 'file-list-action';
+  control.title = label;
+  control.setAttribute('aria-label', label);
+  control.textContent = '⋯';
+  control.addEventListener('click', action);
+  return control;
+}
+
+function renderFileRow(file: FileChange, excluded: boolean) {
+  const kind = fileKind(file);
+  const slash = file.path.lastIndexOf('/');
+  const name = file.path.slice(slash + 1);
+  const folder = slash !== -1 ? file.path.slice(0, slash + 1) : '仓库根目录';
+  const row = document.createElement('div');
+  row.className = 'file-row';
+  row.classList.toggle('active', file.path === active);
+  row.innerHTML = (file.conflicted ? '<span class="conflict-file-indicator" aria-hidden="true">!</span>' : excluded ? ''
+    : '<input type="checkbox" class="select-box" aria-label="提交 ' + escapeHtml(file.path) + '">')
+    + '<button type="button" class="file-button">' + icon('file') + '<span class="file-text">'
+    + '<span class="file-name ellipsis">' + escapeHtml(name) + '</span><span class="file-path ellipsis">' + escapeHtml(folder) + '</span></span>'
+    + '<span class="file-flag ' + (kind === 'A' ? 'new' : kind === 'D' || kind === 'U' ? 'deleted' : '') + '" title="' + statusLabels[kind] + '">' + kind + '</span></button>';
+  const checkbox = row.querySelector('input');
+  if (checkbox) {
+    fileChecks.set(file.path, checkbox);
+    checkbox.addEventListener('change', () => changeSelection([file.path], checkbox.checked));
+  }
+  const control = row.querySelector('button')!;
+  control.title = file.path;
+  control.classList.toggle('conflict-file-button', file.conflicted);
+  control.setAttribute('aria-pressed', String(file.path === active));
+  control.addEventListener('click', () => {
+    active = file.path;
+    selectRow(fileList, control);
+    void loadDiff();
+    if (file.conflicted && !busy) void openConflict(file.path);
+  });
+  if (!file.conflicted) {
+    fileButtons.set(file.path, control);
+    const move = fileAction('移动 ' + file.path + ' 到分组', () => showMoveDialog([file.path]));
+    move.setAttribute('aria-haspopup', 'dialog');
+    row.append(move);
+    row.addEventListener('contextmenu', event => {
+      if (move.disabled) return;
+      event.preventDefault();
+      move.click();
+    });
+    control.setAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
+    control.addEventListener('keydown', event => {
+      if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+      event.preventDefault();
+      const names = groupNames();
+      const index = names.indexOf(fileGroup(file.path));
+      const target = names[index + (event.key === 'ArrowUp' ? -1 : 1)];
+      if (target) moveFiles([file.path], target);
+    });
+    control.addEventListener('dragstart', event => {
+      if (!event.dataTransfer || !control.draggable) {
+        event.preventDefault();
+        return;
+      }
+      draggedPaths = selected.has(file.path) ? [...selected] : [file.path];
+      fileHeader.classList.toggle('return-available', draggedPaths.some(path => fileGroup(path) !== defaultGroup));
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('application/x-git-center-files', String(draggedPaths.length));
+      for (const path of draggedPaths) fileButtons.get(path)?.parentElement?.classList.add('dragging');
+    });
+    control.addEventListener('dragend', endFileDrag);
+  }
+  return row;
+}
+
+function renderFiles() {
+  const scroll = fileList.scrollTop;
+  endFileDrag();
+  fileList.replaceChildren();
+  fileButtons.clear();
+  fileChecks.clear();
+  groupChecks.length = 0;
+  if (!repo) {
+    fileList.innerHTML = emptyState('暂无仓库');
+    return;
+  }
+  const statuses = { U: [] as FileChange[], M: [] as FileChange[], A: [] as FileChange[], D: [] as FileChange[] };
+  const groups = new Map([...changeGroups.names, excludedGroup].map(name => [name, [] as FileChange[]]));
+  for (const file of repo.files) {
+    const group = file.conflicted ? undefined : groups.get(fileGroup(file.path));
+    (group ?? statuses[fileKind(file)]).push(file);
+  }
+  for (const kind of ['U', 'M', 'A', 'D'] as const) {
+    if (statuses[kind].length) renderFileGroup(statusLabels[kind], statuses[kind], defaultGroup);
+  }
+  for (const [name, files] of groups) renderFileGroup(name, files);
+  fileList.scrollTop = scroll;
+}
+
+type FileGroupAction = { type: 'create' } | { type: 'edit'; name: string };
+const fileGroupDialog = dialog('file-group-dialog');
+const groupNameInput = input('file-group-name');
+const groupError = get('file-group-error');
+let fileGroupAction: FileGroupAction = { type: 'create' };
+
+function showFileGroupDialog(action: FileGroupAction) {
+  if (!repo || button('new-file-group').disabled) return;
+  fileGroupAction = action;
+  get('file-group-title').textContent = action.type === 'edit' ? '管理分组' : '新建组';
+  button('delete-file-group').hidden = action.type !== 'edit';
+  button('apply-file-group').textContent = action.type === 'edit' ? '保存' : '新建';
+  groupNameInput.value = action.type === 'edit' ? action.name : '';
+  groupError.hidden = true;
+  fileGroupDialog.showModal();
+  groupNameInput.focus();
+  if (action.type === 'edit') groupNameInput.select();
+}
+
+function showFileGroupError(error: string) {
+  groupError.textContent = error;
+  groupError.hidden = false;
+}
+
+function applyFileGroups(next: ChangeGroups, moved: string[] = [], expand?: string) {
+  if (!repo) return;
+  try {
+    saveChangeGroups(repo.path, next);
+  } catch {
+    const error = '无法保存分组设置。';
+    if (moveDialog.open) {
+      moveError.textContent = error;
+      moveError.hidden = false;
+    } else if (fileGroupDialog.open) showFileGroupError(error);
+    else notify(error, true);
+    return;
+  }
+  if (expand === defaultGroup) {
+    const restored = new Set(moved);
+    for (const file of repo.files) {
+      if (restored.has(file.path)) groupVisibility.set('status:' + statusLabels[fileKind(file)], true);
+    }
+  } else if (expand) {
+    groupVisibility.set('group:' + expand, true);
+  }
+  changeGroups = next;
+  moved.forEach(path => selected.delete(path));
+  if (fileGroupDialog.open) fileGroupDialog.close();
+  renderFiles();
+  sync();
+  return true;
+}
+
+button('new-file-group').addEventListener('click', () => showFileGroupDialog({ type: 'create' }));
+get<HTMLFormElement>('file-group-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const action = fileGroupAction;
+  const next = { names: [...changeGroups.names], assignments: new Map(changeGroups.assignments) };
+  const existingName = action.type === 'edit' ? action.name : undefined;
+  const name = groupNameInput.value.trim();
+  if (!name || (name !== existingName && groupNames().includes(name))) {
+    showFileGroupError('请输入未使用的组名。');
+    groupNameInput.focus();
+    return;
+  }
+  if (action.type === 'edit') {
+    next.names[next.names.indexOf(action.name)] = name;
+    for (const [path, group] of next.assignments) {
+      if (group === action.name) next.assignments.set(path, name);
+    }
+    if (name !== action.name) groupVisibility.delete('group:' + action.name);
+  } else {
+    next.names.push(name);
+  }
+  applyFileGroups(next);
+});
+button('delete-file-group').addEventListener('click', () => {
+  if (fileGroupAction.type !== 'edit') return;
+  const { name } = fileGroupAction;
+  const next = { names: changeGroups.names.filter(group => group !== name), assignments: new Map(changeGroups.assignments) };
+  const moved: string[] = [];
+  for (const [path, group] of next.assignments) {
+    if (group !== name) continue;
+    next.assignments.delete(path);
+    moved.push(path);
+  }
+  groupVisibility.delete('group:' + name);
+  applyFileGroups(next, moved);
+});
 
 function renderDiff() {
   const view = renderPatch(patch, sideBySide);
@@ -225,6 +543,10 @@ async function loadRepository(path: string, resetSelection = false) {
   const sameRepo = repo?.path === next.path;
   const changedBranch = sameRepo && repo?.branch !== next.branch;
   const startingMerge = next.operation === 'merge' && (!sameRepo || repo?.operation !== 'merge');
+  if (!sameRepo) {
+    changeGroups = readChangeGroups(next.path);
+    groupVisibility.clear();
+  }
   if (!sameRepo || changedBranch || resetSelection) {
     selected.clear();
     if (!sameRepo) message.value = '';
@@ -232,7 +554,7 @@ async function loadRepository(path: string, resetSelection = false) {
   }
   if (startingMerge && !message.value.trim()) message.value = next.mergeMessage ?? '';
   repo = next;
-  const available = new Set(repo.files.filter(file => !file.conflicted).map(file => file.path));
+  const available = new Set(repo.files.filter(file => !file.conflicted && changeGroups.assignments.get(file.path) !== excludedGroup).map(file => file.path));
   for (const file of selected) {
     if (!available.has(file)) selected.delete(file);
   }
@@ -354,7 +676,9 @@ const undoCommitDialog = dialog('undo-commit-dialog');
 const undoCommitConfirm = button('confirm-undo-commit');
 const undoCommitCancel = button('cancel-undo-commit');
 const undoCommitError = get('undo-commit-error');
-setupHistoryDivider(get('history-layout'), get('history-divider'));
+setupPaneDivider(get('history-layout'), get('history-divider'), {
+  storageKey: 'history-list-width-percent', minPercent: 20, maxPercent: 80
+});
 
 function setHistoryFullscreen(fullscreen: boolean) {
   historyDialog.classList.toggle('fullscreen', fullscreen);
@@ -731,6 +1055,87 @@ button('generate').addEventListener('click', () => void run(async () => {
   notify('已生成提交信息，可继续编辑');
   message.focus();
 }));
+const cloneDialog = dialog('clone-dialog');
+const cloneForm = get<HTMLFormElement>('clone-form');
+const cloneSource = input('clone-source');
+const cloneParent = input('clone-parent');
+const cloneFolder = input('clone-folder');
+const cloneError = get('clone-error');
+const cloneSubmit = button('clone-submit');
+let suggestedFolder = '';
+
+function updateCloneDestination() {
+  const parent = cloneParent.value.trim();
+  const folder = cloneFolder.value.trim();
+  get('clone-destination').textContent = parent && folder
+    ? parent.replace(/[\\/]+$/, '') + '\\' + folder : '';
+  cloneError.hidden = true;
+}
+
+button('open-clone').addEventListener('click', () => {
+  menu.open = false;
+  cloneForm.reset();
+  suggestedFolder = '';
+  updateCloneDestination();
+  cloneDialog.showModal();
+});
+
+cloneSource.addEventListener('input', () => {
+  const source = cloneSource.value.trim().split(/[?#]/)[0].replace(/[\\/]+$/, '');
+  const name = source.split(/[\\/:]/).at(-1)!.replace(/\.git$/i, '');
+  if (!cloneFolder.value || cloneFolder.value === suggestedFolder) cloneFolder.value = name;
+  suggestedFolder = name;
+});
+cloneForm.addEventListener('input', updateCloneDestination);
+button('clone-browse').addEventListener('click', async () => {
+  try {
+    const parent = await open({ directory: true, multiple: false, title: '选择保存仓库的父目录' });
+    if (typeof parent === 'string') {
+      cloneParent.value = parent;
+      updateCloneDestination();
+    }
+  } catch (error) {
+    cloneError.textContent = String(error);
+    cloneError.hidden = false;
+  }
+});
+
+cloneDialog.addEventListener('cancel', event => {
+  if (busy) event.preventDefault();
+});
+cloneForm.addEventListener('submit', event => {
+  event.preventDefault();
+  void run(async () => {
+    const args = {
+      source: cloneSource.value.trim(),
+      parent: cloneParent.value.trim(),
+      folder: cloneFolder.value.trim()
+    };
+    const controls = cloneForm.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button');
+    controls.forEach(control => { control.disabled = true; });
+    cloneError.hidden = true;
+    cloneSubmit.textContent = '正在克隆…';
+    let path: string;
+    try {
+      path = await invoke<string>('clone_repository', args);
+    } catch (error) {
+      cloneError.textContent = String(error);
+      cloneError.hidden = false;
+      return;
+    } finally {
+      controls.forEach(control => { control.disabled = false; });
+      cloneSubmit.textContent = '克隆并打开';
+    }
+    cloneDialog.close();
+    try {
+      await openRepository(path);
+      notify('已克隆并打开 ' + nameOf(path));
+    } catch (error) {
+      notify('克隆已完成，请从本地目录打开仓库。', true, path + '\n' + String(error));
+    }
+  });
+});
+
 button('open-repo').addEventListener('click', () => void run(async () => {
   menu.open = false;
   const path = await open({ directory: true, multiple: false, title: '选择 Git 仓库目录' });
@@ -790,12 +1195,7 @@ for (const [id, split] of [['unified', false], ['side-by-side', true]] as const)
     renderDiff();
   });
 }
-allFiles.addEventListener('change', () => {
-  selected.clear();
-  if (allFiles.checked) repo?.files.forEach(file => { if (!file.conflicted) selected.add(file.path); });
-  renderFiles();
-  sync();
-});
+allFiles.addEventListener('change', () => changeSelection(defaultFilePaths(), allFiles.checked));
 message.addEventListener('input', sync);
 document.querySelectorAll<HTMLElement>('[data-icon]').forEach(node => { node.innerHTML = icon(node.dataset.icon!); });
 document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(control => {

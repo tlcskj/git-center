@@ -16,6 +16,11 @@ async fn background<T: Send + 'static>(
 }
 
 #[tauri::command]
+async fn clone_repository(source: String, parent: String, folder: String) -> Result<String> {
+    background(move || git::clone_repository(&source, &parent, &folder)).await
+}
+
+#[tauri::command]
 async fn inspect_repository(path: String) -> Result<git::Repository> {
     background(move || git::inspect(&path)).await
 }
@@ -139,6 +144,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            clone_repository,
             inspect_repository,
             working_diff,
             create_commit,

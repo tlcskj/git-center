@@ -10,7 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "title": "Git Center", "width": 1220, "height": 860, "minWidth": 500, "minHeight": 600 }],
+    "windows": [{ "title": "Git Center", "width": 1220, "height": 860, "minWidth": 500, "minHeight": 600, "dragDropEnabled": false }],
     "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost" }
   },
   "bundle": {

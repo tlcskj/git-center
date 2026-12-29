@@ -35,6 +35,8 @@ Git Center 是一个轻量的 Windows 本地 Git 提交工具。用户希望复�
 
 ## 开发与验证
 
+创建临时仓库、文件或桌面测试配置前，使用 [cleanup-test-artifacts](.agents/skills/cleanup-test-artifacts/SKILL.md)。测试结束或失败后自动清理本次测试产物。
+
 环境要求和用户操作见 [README.md](README.md)。在项目根目录执行以下命令。
 
 | 命令 | 用途 |

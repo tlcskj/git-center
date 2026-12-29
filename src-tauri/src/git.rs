@@ -221,6 +221,46 @@ fn pending(dir: &Path) -> HashSet<String> {
         .collect()
 }
 
+pub fn clone_repository(source: &str, parent: &str, folder: &str) -> Result<String> {
+    let source = source.trim();
+    let parent = Path::new(parent.trim());
+    let folder = folder.trim();
+    if source.is_empty() || source.starts_with('-') || source.chars().any(char::is_control) {
+        return Err("请填写有效的仓库地址。".into());
+    }
+    if let Some((scheme, _)) = source.split_once("://") {
+        if !matches!(scheme, "http" | "https" | "ssh" | "git" | "file") {
+            return Err("请使用 HTTPS、SSH 或本地仓库路径。".into());
+        }
+    } else if source.split_once(':').is_some_and(|(_, path)| path.starts_with(':')) {
+        return Err("请填写有效的仓库地址。".into());
+    }
+    if !parent.is_absolute() || !parent.is_dir() {
+        return Err("请选择已存在的本地父目录。".into());
+    }
+    if folder.is_empty()
+        || folder.ends_with('.')
+        || folder.eq_ignore_ascii_case(".git")
+        || folder.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|'])
+        || folder.chars().any(char::is_control)
+    {
+        return Err("请填写有效的单层文件夹名称。".into());
+    }
+    let destination = parent.join(folder);
+    if destination.is_symlink() {
+        return Err("目标文件夹为符号链接，请更换名称。".into());
+    }
+    if destination.try_exists().map_err(|err| err.to_string())? {
+        let mut entries = std::fs::read_dir(&destination)
+            .map_err(|err| format!("无法读取目标目录，请检查文件夹名称。{err}"))?;
+        if entries.next().is_some() {
+            return Err("目标文件夹已有内容，请选择空文件夹或更换名称。".into());
+        }
+    }
+    text(parent, &["clone", "--quiet", "--", source, folder])?;
+    Ok(destination.to_string_lossy().into_owned())
+}
+
 pub fn inspect(path: &str) -> Result<Repository> {
     let path = root(Path::new(path))?;
     let dir = Path::new(&path);
@@ -816,7 +856,7 @@ pub fn commit_diff(path: &str, hash: &str, file: &str) -> Result<String> {
 }
 
 #[cfg(test)]
-mod pull_tests {
+mod remote_tests {
     use super::*;
     use std::{
         fs,
@@ -920,6 +960,27 @@ mod pull_tests {
         );
         configure(&target);
         target
+    }
+
+    #[test]
+    fn clone_opens_worktree_and_protects_existing_content() {
+        let sandbox = Sandbox::new();
+        let (remote, _) = seed(&sandbox);
+        let source = remote.to_str().unwrap();
+        let parent = sandbox.0.to_str().unwrap();
+        let name = "项目 副本";
+        let path = clone_repository(source, parent, name).unwrap();
+        let repo = inspect(&path).unwrap();
+        assert_eq!(repo.branch, "master");
+        assert_eq!(repo.target.as_deref(), Some("origin/master"));
+        assert!(clone_repository(source, parent, name).is_err());
+        assert_eq!(read_normalized(Path::new(&path), "visible.txt"), "initial\n");
+        for invalid in ["..", "../other", "a/b", ".git", "D:other"] {
+            assert!(clone_repository(source, parent, invalid).is_err());
+        }
+        fs::create_dir(sandbox.join("empty")).unwrap();
+        assert!(clone_repository("--help", parent, "empty").is_err());
+        assert!(clone_repository(source, parent, "empty").is_ok());
     }
 
     #[test]

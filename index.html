@@ -46,6 +46,7 @@
           <p class="recent-label">最近打开</p>
           <div id="recent-repositories"></div>
           <button type="button" id="open-repo"><span data-icon="folder"></span>打开目录…</button>
+          <button type="button" id="open-clone"><span data-icon="download"></span>克隆仓库…</button>
         </div>
       </details>
     </div>
@@ -63,14 +64,43 @@
     </div>
   </section>
   <p class="operation-notice" id="operation-notice" role="status" hidden></p>
-  <main class="workspace">
-    <section class="card files" aria-labelledby="file-title">
-      <header class="bar panel-head">
-        <div class="cluster"><input id="all-files" type="checkbox" class="select-box" aria-label="勾选所有改动文件"><h2 id="file-title">变更文件</h2><span class="count" id="file-count">0</span></div>
-      </header>
-      <div class="file-list" id="file-list"></div>
-      <div class="bar file-foot"><span>提交范围</span><strong id="selection" aria-live="polite">已选 0 个文件</strong></div>
-    </section>
+  <main class="workspace" id="workspace">
+    <div class="card commit-sidebar" id="commit-sidebar">
+      <section class="files" id="workspace-files" aria-labelledby="file-title">
+        <header class="bar panel-head">
+          <div class="cluster"><input id="all-files" type="checkbox" class="select-box" aria-label="勾选所有状态组中的文件"><h2 id="file-title">变更文件</h2><span class="count" id="file-count">0</span></div>
+          <span class="file-return-hint" role="status"><span>拖到这里移回</span><span>松开按状态归类</span></span>
+          <button type="button" class="button ghost file-group-action" id="new-file-group">＋ 新建组</button>
+        </header>
+        <div class="file-list" id="file-list"></div>
+        <div class="bar file-foot"><button class="button ghost file-group-action" type="button" id="move-selected" aria-haspopup="dialog">移动所选…</button><strong id="selection" aria-live="polite">已选 0 个文件</strong></div>
+      </section>
+      <div class="pane-divider sidebar-divider" id="sidebar-divider" role="separator" tabindex="0" aria-label="变更文件列表高度" aria-orientation="horizontal" aria-controls="workspace-files" title="上下拖动调整高度，双击恢复默认"></div>
+      <section class="composer" aria-labelledby="message-title">
+        <div class="bar composer-head">
+          <h2 id="message-title"><label for="message">提交信息</label></h2>
+          <div class="cluster"><span class="model" id="model-label">deepseek-v4.1-flash</span><button class="button ai" id="generate" type="button"><span data-icon="sparkles"></span>AI 生成</button></div>
+        </div>
+        <textarea id="message" rows="4" placeholder="填写提交信息，或从已选改动生成…" aria-describedby="message-hint"></textarea>
+        <div class="bar message-meta"><span id="message-hint">AI 根据本次勾选的文件生成提交信息</span><span id="message-count">0 字</span></div>
+        <div class="composer-footer" role="group" aria-label="拉取、提交与推送">
+          <div class="cluster actions">
+            <button type="button" class="button ghost" id="pull"><span data-icon="download"></span>拉取</button>
+            <button type="button" class="button ghost" id="push"><span data-icon="upload"></span>推送</button>
+            <button type="button" class="button" id="commit"><span data-icon="commit"></span><span id="commit-label">提交</span></button>
+            <button type="button" class="button primary" id="commit-push"><span data-icon="upload"></span><span id="commit-push-label">提交并推送</span></button>
+          </div>
+          <div class="status-area">
+            <div class="cluster status" role="status"><span id="status-icon" data-icon="check"></span><span id="status">请选择仓库目录</span></div>
+            <details class="status-details" id="status-details" hidden>
+              <summary>查看错误详情</summary>
+              <pre id="status-output"></pre>
+            </details>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="pane-divider workspace-divider" id="workspace-divider" role="separator" tabindex="0" aria-label="提交侧栏宽度" aria-orientation="vertical" aria-controls="commit-sidebar" aria-valuemin="0" aria-valuemax="65" aria-valuenow="29" title="拖动调整宽度，双击恢复默认"></div>
     <section class="card diff" aria-label="差异预览">
       <header class="bar panel-head">
         <div class="cluster"><span data-icon="file"></span><div class="diff-title ellipsis" id="diff-title">差异预览</div></div>
@@ -84,30 +114,57 @@
       <div class="diff-body" id="diff-body" tabindex="0" aria-label="文件差异"></div>
     </section>
   </main>
-  <section class="card composer" aria-labelledby="message-title">
-    <div class="bar composer-head">
-      <div class="cluster"><span class="composer-icon" data-icon="sparkles"></span><h2 id="message-title"><label for="message">提交信息</label></h2></div>
-      <div class="cluster"><span class="model" id="model-label">deepseek-v4.1-flash</span><button class="button ai" id="generate" type="button"><span data-icon="sparkles"></span>AI 生成</button></div>
-    </div>
-    <textarea id="message" rows="2" placeholder="填写提交信息，或从已选改动生成…" aria-describedby="message-hint"></textarea>
-    <div class="bar message-meta"><span id="message-hint">AI 根据本次勾选的文件生成提交信息</span><span id="message-count">0 字</span></div>
-    <div class="footer" role="group" aria-label="拉取、提交与推送">
-      <div class="status-area">
-        <div class="cluster status" role="status"><span id="status-icon" data-icon="check"></span><span id="status">请选择仓库目录</span></div>
-        <details class="status-details" id="status-details" hidden>
-          <summary>查看错误详情</summary>
-          <pre id="status-output"></pre>
-        </details>
-      </div>
-      <div class="cluster actions">
-        <button type="button" class="button ghost" id="pull"><span data-icon="download"></span>拉取</button>
-        <button type="button" class="button ghost" id="push"><span data-icon="upload"></span>推送</button>
-        <button type="button" class="button" id="commit"><span data-icon="commit"></span><span id="commit-label">提交</span></button>
-        <button type="button" class="button primary" id="commit-push"><span data-icon="upload"></span><span id="commit-push-label">提交并推送</span></button>
-      </div>
-    </div>
-  </section>
 </div>
+<dialog id="move-dialog" aria-labelledby="move-title" aria-describedby="move-summary">
+  <div class="bar dialog-head">
+    <h2 id="move-title">移动到分组</h2>
+    <button type="button" class="button ghost square" data-close="move-dialog" aria-label="关闭移动窗口"><span data-icon="close"></span></button>
+  </div>
+  <div class="fields">
+    <p id="move-summary"></p>
+    <div id="move-targets" role="group" aria-label="目标分组"></div>
+    <p id="move-error" class="dialog-error" role="alert" hidden></p>
+  </div>
+</dialog>
+<dialog id="file-group-dialog" aria-labelledby="file-group-title">
+  <form id="file-group-form">
+    <div class="bar dialog-head"><h2 id="file-group-title">新建组</h2></div>
+    <div class="fields">
+      <label>组名<input id="file-group-name" maxlength="60" required></label>
+      <p id="file-group-error" class="dialog-error" role="alert" hidden></p>
+    </div>
+    <div class="cluster wrap dialog-actions">
+      <button class="button ghost" id="delete-file-group" type="button" hidden>删除分组</button>
+      <button class="button" type="button" data-close="file-group-dialog">取消</button>
+      <button class="button primary" type="submit" id="apply-file-group">新建</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="clone-dialog" aria-labelledby="clone-title">
+  <form id="clone-form">
+    <div class="bar dialog-head">
+      <h2 id="clone-title">克隆仓库</h2>
+      <button type="button" class="button ghost square" data-close="clone-dialog" aria-label="关闭克隆窗口"><span data-icon="close"></span></button>
+    </div>
+    <div class="fields">
+      <label>仓库地址<input id="clone-source" required autofocus spellcheck="false" autocomplete="off" placeholder="HTTPS、SSH 或本地仓库路径"></label>
+      <div class="field-group">
+        <label for="clone-parent">保存到</label>
+        <div class="cluster">
+          <input id="clone-parent" required spellcheck="false" placeholder="选择本地父目录">
+          <button type="button" class="button" id="clone-browse"><span data-icon="folder"></span>浏览…</button>
+        </div>
+      </div>
+      <label>文件夹名称<input id="clone-folder" required spellcheck="false" placeholder="根据仓库地址自动填写"></label>
+      <p id="clone-destination"></p>
+      <p class="dialog-error" id="clone-error" role="alert" hidden></p>
+    </div>
+    <div class="cluster dialog-actions">
+      <button type="button" class="button" data-close="clone-dialog">取消</button>
+      <button type="submit" class="button primary" id="clone-submit">克隆并打开</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="branch-dialog" aria-labelledby="branch-dialog-title">
   <div class="bar dialog-head"><h2 id="branch-dialog-title">分支</h2><button type="button" class="button ghost square" data-close="branch-dialog" aria-label="关闭分支窗口"><span data-icon="close"></span></button></div>
   <div class="fields">
@@ -183,7 +240,7 @@
       <div class="history-list" id="history-list" role="group" aria-label="提交记录与分支关系"></div>
       <button type="button" class="button ghost" id="more-history" hidden>加载更多</button>
     </div>
-    <div class="history-divider" id="history-divider" role="separator" tabindex="0" aria-label="提交历史列表宽度" aria-orientation="vertical" aria-controls="history-list" aria-valuemin="20" aria-valuemax="80" aria-valuenow="57" title="拖动调整宽度，双击恢复默认"></div>
+    <div class="pane-divider history-divider" id="history-divider" role="separator" tabindex="0" aria-label="提交历史列表宽度" aria-orientation="vertical" aria-controls="history-list" aria-valuemin="20" aria-valuemax="80" aria-valuenow="57" title="拖动调整宽度，双击恢复默认"></div>
     <section class="history-detail" id="history-detail" aria-label="提交详情">
       <div class="history-summary">
         <h3 id="history-subject"></h3>
