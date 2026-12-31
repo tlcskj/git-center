@@ -277,6 +277,7 @@
   .status-details summary::marker { content: normal; }
   .status-details summary::-webkit-details-marker { display: revert; }
   .status-details pre { max-height: 180px; overflow: auto; margin: 6px 0 0; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--soft); font: 11px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  #branch-error-details { margin: 0; }
   dialog { background: var(--surface); width: min(500px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--line); border-radius: var(--card-radius); color: var(--ink); box-shadow: 0 20px 60px #0f172a38; }
   dialog::backdrop { background: #0f172a58; }
   .dialog-head, .dialog-actions { padding: 12px 18px; }

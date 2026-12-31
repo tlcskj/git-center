@@ -193,6 +193,10 @@
     <label>查找分支<input id="branch-search" type="search" placeholder="输入分支名称" autofocus></label>
     <div id="branch-options" class="branch-tree" role="group" aria-label="选择分支"></div>
     <p id="branch-feedback" role="status" hidden></p>
+    <details id="branch-error-details" class="status-details" hidden>
+      <summary>查看 Git 错误详情</summary>
+      <pre id="branch-error-output"></pre>
+    </details>
   </div>
   <div class="cluster wrap dialog-actions">
     <button type="button" class="button" id="merge-branch">合并到当前分支</button>

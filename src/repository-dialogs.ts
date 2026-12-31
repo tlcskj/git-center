@@ -56,12 +56,21 @@ export function setupRepositoryDialogs(actions: Actions) {
   const search = get<HTMLInputElement>('branch-search');
   const tree = get('branch-options');
   const branchFeedback = get('branch-feedback');
+  const branchErrorDetails = get<HTMLDetailsElement>('branch-error-details');
+  const branchErrorOutput = get('branch-error-output');
   const switchButton = get<HTMLButtonElement>('switch-branch');
   const mergeButton = get<HTMLButtonElement>('merge-branch');
   let branches: Branch[] = [];
   let selectedBranch: Branch | undefined;
   let branchRequest = 0;
   let changingBranch = false;
+
+  function branchStatus(text: string, error = false, output = '') {
+    feedback(branchFeedback, text, error);
+    branchErrorDetails.open = false;
+    branchErrorDetails.hidden = !output;
+    branchErrorOutput.textContent = output;
+  }
 
   function syncBranchButtons() {
     const repo = actions.repository();
@@ -75,7 +84,7 @@ export function setupRepositoryDialogs(actions: Actions) {
 
   function selectionChanged() {
     const repo = actions.repository();
-    feedback(branchFeedback, repo?.operation
+    branchStatus(repo?.operation
       ? '请完成当前 Git 操作后再切换或合并分支。' : repo?.files.length
         ? '工作区有改动。Git 会阻止覆盖现有文件的切换。合并前请先处理这些改动。'
         : selectedBranch && !selectedBranch.current ? '已选择 ' + selectedBranch.name : '');
@@ -153,7 +162,7 @@ export function setupRepositoryDialogs(actions: Actions) {
     if (local.contents.childElementCount) tree.append(local.group);
     if (remote.contents.childElementCount) tree.append(remote.group);
     selectionChanged();
-    if (!matches.length) feedback(branchFeedback, query ? '没有匹配的分支。' : '此仓库暂无分支。');
+    if (!matches.length) branchStatus(query ? '没有匹配的分支。' : '此仓库暂无分支。');
   }
 
   async function openBranches() {
@@ -165,7 +174,7 @@ export function setupRepositoryDialogs(actions: Actions) {
     search.value = '';
     tree.replaceChildren();
     tree.hidden = true;
-    feedback(branchFeedback, '正在读取分支…');
+    branchStatus('正在读取分支…');
     syncBranchButtons();
     branchDialog.showModal();
     try {
@@ -174,7 +183,7 @@ export function setupRepositoryDialogs(actions: Actions) {
       branches = result;
       filterBranches();
     } catch (error) {
-      if (request === branchRequest && branchDialog.open) feedback(branchFeedback, String(error), true);
+      if (request === branchRequest && branchDialog.open) branchStatus(String(error), true);
     }
   }
 
@@ -186,7 +195,7 @@ export function setupRepositoryDialogs(actions: Actions) {
     void actions.run(async () => {
       changingBranch = true;
       syncBranchButtons();
-      feedback(branchFeedback, merge ? '正在合并…' : '正在切换…');
+      branchStatus(merge ? '正在合并…' : '正在切换…');
       try {
         const args = { path: repo.path, reference: branch.reference };
         const cleanMerge = merge ? await invoke<boolean>('merge_branch', args) : await invoke('switch_branch', args).then(() => true);
@@ -199,7 +208,13 @@ export function setupRepositoryDialogs(actions: Actions) {
           actions.notify(result + ' 刷新失败。' + String(error), true);
         }
       } catch (error) {
-        feedback(branchFeedback, String(error), true);
+        const output = String(error);
+        const overwritesChanges = !merge && /Your local changes to [^\r\n]+ would be overwritten by (?:checkout|switch):/i.test(output);
+        if (overwritesChanges) {
+          branchStatus('切换已取消。目标分支会覆盖本地改动。请先提交相关改动，或在仓库中用 git stash 暂存，再重新切换。', true, output);
+        } else {
+          branchStatus(output, true);
+        }
       } finally {
         changingBranch = false;
         syncBranchButtons();
