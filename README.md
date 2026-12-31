@@ -79,9 +79,10 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml
 
 运行 `npm run tauri build` 生成发布版。使用默认 Cargo 构建目录时，文件位于以下路径。
 
-| 文件 | 路径 |
-| --- | --- |
-| 直接运行版 | `src-tauri/target/release/git-center.exe` |
+
+| 文件       | 路径                                                                  |
+| ---------- | --------------------------------------------------------------------- |
+| 直接运行版 | `src-tauri/target/release/git-center.exe`                             |
 | x64 安装包 | `src-tauri/target/release/bundle/nsis/Git Center_1.0.1_x64-setup.exe` |
 
 如果构建时指定了 `CARGO_TARGET_DIR`，请从该目录下的 `release/` 查找构建产物。
@@ -91,6 +92,10 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml
 欢迎反馈问题或讨论功能。反馈时请附上 Git Center、Windows 和 Git 的版本、复现步骤及错误详情。涉及仓库地址、令牌或私有代码时，请先替换成脱敏示例。[GitHub Issues](https://github.com/tlcskj/git-center/issues)
 
 前端使用 Vite 和原生 TypeScript，桌面端使用 Tauri 2、Rust 和 WebView2，由 Rust 调用本机 Git。前端入口是 [index.html](index.html) 和 [src/main.ts](src/main.ts)，后端命令注册在 [src-tauri/src/main.rs](src-tauri/src/main.rs)，目录职责和验证约定见 [AGENTS.md](AGENTS.md)。提交 PR 时，请说明改动和验证方法。涉及拉取、推送或冲突时，可用临时仓库与本地裸仓库复现。
+
+## 社区支持
+
+欢迎在 [LINUX DO](https://linux.do/) 交流使用经验、反馈问题或提出建议。
 
 ## 许可证
 
